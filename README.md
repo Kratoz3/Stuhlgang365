@@ -12,6 +12,7 @@ Bürostuhl-Rennen mit täglicher Strecke, Bestenliste, Geistern, Serien und Kost
 - `public/tracks.js`: vorberechnete Streckenauswahl bis Ende 2029
 - `public/impressum.html`, `public/datenschutz.html`: Pflichtseiten, das Kontaktformular steht im Impressum (`public/kontakt.js`)
 - `public/verwaltung.html`: Läufe verstecken, Namen löschen, Spieler sperren (mit `ADMIN_KEY`)
+- `public/stadt-sim.js` (Plan und Fahrphysik) und `public/stadt.js` (Bild, Steuerung, Menü): der zweite Modus „Freie Stadt“ unter `/?stadt`, unabhängig vom Tagesrennen. Zeiten bleiben auf dem Gerät
 - `public/reel.js`: Reel-Studio, macht aus den besten fünf Läufen ein Hochkant-Video. Öffnen unter `/?reel` oder `/?reel=gestern`
 - Testfahrt ohne Wertung: `/?karte=buero`, `/?karte=baustelle`, `/?karte=supermarkt`
 - `src/index.js`: der Server, `src/namen.js`: Namensfilter

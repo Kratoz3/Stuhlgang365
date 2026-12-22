@@ -2,11 +2,11 @@
 import {MAP,ROOMS,LEN,GLASS,FINISH,at,roomAt,blend,hwAt,yAt,BR,outer,deckH,C,ch,clamp,lerp,rng} from './sim.js';
 import {CHEFS} from './maps.js';
 import {zuhause} from './zuhause.js';
-const human=(f,x,z,suit,shirt,hair,arms=1,tie='#e02b20')=>{f('box',[x-.14,.42,z],[.2,.84,.24],suit);f('box',[x+.14,.42,z],[.2,.84,.24],suit);f('box',[x,1.13,z],[.54,.62,.3],suit);f('box',[x,1.2,z-.16],[.18,.46,.02],shirt);if(tie)f('box',[x,1.14,z-.18],[.07,.4,.02],tie);f('box',[x,1.62,z],[.28,.32,.28],'#f0b48c');for(const d of[-1,1])f('box',[x+d*.07,1.66,z-.145],[.05,.05,.01],'#2a1c2b');f('box',[x,1.8,z+.02],[.32,.12,.32],hair);if(arms){f('box',[x,1.16,z-.22],[.7,.15,.16],suit);for(const d of[-1,1])f('box',[x+d*.33,1.28,z-.06],[.15,.34,.2],suit)}};
+export const human=(f,x,z,suit,shirt,hair,arms=1,tie='#e02b20')=>{f('box',[x-.14,.42,z],[.2,.84,.24],suit);f('box',[x+.14,.42,z],[.2,.84,.24],suit);f('box',[x,1.13,z],[.54,.62,.3],suit);f('box',[x,1.2,z-.16],[.18,.46,.02],shirt);if(tie)f('box',[x,1.14,z-.18],[.07,.4,.02],tie);f('box',[x,1.62,z],[.28,.32,.28],'#f0b48c');for(const d of[-1,1])f('box',[x+d*.07,1.66,z-.145],[.05,.05,.01],'#2a1c2b');f('box',[x,1.8,z+.02],[.32,.12,.32],hair);if(arms){f('box',[x,1.16,z-.22],[.7,.15,.16],suit);for(const d of[-1,1])f('box',[x+d*.33,1.28,z-.06],[.15,.34,.2],suit)}};
 const pick=(R,L)=>L[R()*L.length|0],FLAT=[0,0,Math.PI/2],LAY=[Math.PI/2,0,0];
 const palette=(f)=>{for(const x of[-.55,0,.55])f('box',[x,.07,0],[.14,.14,1.3],'#a8743f');for(let i=0;i<4;i++)f('box',[0,.16,-.5+i*.33],[1.4,.05,.24],'#c98b52')};
 // f(Form, Ort, Größe, Farbe, Drehung, leuchtet). x = links, z = vorn; der Fahrer kommt von z = -1
-const DRAW={
+export const DRAW={
  desk(f,R){f('box',[0,.74,0],[2.3,.09,1.2],'#e9b878');for(const d of[-1,1])f('box',[d*1.05,.36,0],[.08,.72,1.1],'#fff4e2');f('box',[0,.95,.58],[2.3,.75,.06],R()<.5?'#e0793f':'#5b7fa6');f('box',[.3,1.03,.2],[.72,.44,.05],'#2a2433');f('box',[.3,1.03,.17],[.64,.36,.02],'#a8e4ef',[0,0,0],1);f('box',[.3,.82,.2],[.1,.12,.1],'#2a2433');f('box',[.3,.8,-.18],[.6,.03,.2],'#fff4e2');f('cyl',[-.6,.86,-.1],[.14,.16,.14],'#e02b20');f('box',[-.7,.82,.25],[.4,.08,.3],'#fff')},
  plant(f){f('taper',[0,.3,0],[.75,.6,.75],'#fff1dc',[Math.PI,0,0]);f('cyl',[0,.8,0],[.1,.6,.1],'#7a4b32');for(let i=0;i<7;i++){const a=i*.9;f('cone',[Math.cos(a)*.3,1.15+i%3*.2,Math.sin(a)*.3],[.36,.95,.14],i%2?'#4f8f56':'#3c7a4c',[Math.sin(a)*.7,a,-Math.cos(a)*.7])}},
  copier(f){f('box',[0,.5,0],[1.35,1,1.05],'#f4ece0');f('box',[0,1.08,0],[1.4,.16,1.1],'#8b8494');f('box',[0,1.2,.1],[1.2,.1,.8],'#f4ece0');f('box',[-.45,1.19,-.42],[.4,.06,.2],'#7fe0c8',[0,0,0],1);f('box',[0,.35,-.54],[1.1,.2,.03],'#c9bfb6');f('box',[0,.68,-.54],[1.1,.2,.03],'#c9bfb6');f('box',[.85,.8,0],[.45,.05,.6],'#c9bfb6');f('box',[.85,.85,0],[.32,.05,.44],'#fff')},
@@ -44,7 +44,7 @@ const DRAW={
  forklift(f){f('box',[0,.62,.35],[1.2,.8,1.5],'#f0b23c');f('box',[0,1.1,.85],[1.2,.4,.5],'#e6a62e');for(const d of[-1,1]){f('box',[d*.5,1.5,-.2],[.08,1.2,.08],'#2a2433');f('box',[d*.5,1.5,.75],[.08,1.2,.08],'#2a2433');for(const e of[-.15,.8])f('cyl',[d*.6,.28,e],[.56,.2,.56],'#231a28',FLAT);f('box',[d*.32,1.05,-.5],[.1,2.1,.1],'#5a5450');f('box',[d*.32,.1,-.85],[.14,.06,.8],'#8b949c')}f('box',[0,2.1,.28],[1.2,.08,1.2],'#2a2433');f('box',[0,.95,.35],[.5,.5,.4],'#2a2433');f('box',[0,.42,-.85],[1.1,.6,.7],'#c98b52')}
 };
 const TALK={boss:['Kurz Zeit?','Meeting?','Schon weg?','Nur 5 Minuten!'],foreman:['Helm auf!','Feierabend? Jetzt?','Das hält noch!','Wo ist dein Helm?'],manager:['Kasse 3, bitte!','Heute ist Inventur!','Nur noch kurz …','Wer räumt das auf?'],customer:['Darf ich kurz vor?','Wo ist die Hefe?','Ist das im Angebot?','Haben Sie das in Blau?']};
-const GOODS=['#e02b20','#f3c23c','#3f8f86','#4a6fb5','#f29ac0','#5fae57','#fff6e6','#e0793f','#7c4f86'];
+export const GOODS=['#e02b20','#f3c23c','#3f8f86','#4a6fb5','#f29ac0','#5fae57','#fff6e6','#e0793f','#7c4f86'];
 
 export function welt(K){
   const {T,scene,part,solid,rgb,Acc,acc,quad,placer,text,sign,chev,P,DAY}=K,D=MAP.def,R=rng(DAY),PI=Math.PI;

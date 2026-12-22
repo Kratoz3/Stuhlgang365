@@ -22,7 +22,7 @@ async function api(path,{method='GET',body,ms=9000}={}){const a=new AbortControl
 // Der Tag kommt vom Server, damit alle dieselbe Strecke fahren. Ohne Netz zählt die Berliner Uhrzeit.
 const berlin=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,+x.value]));return p.year*1e4+p.month*100+p.day};
 // Reel-Studio: /?reel zeigt heute, /?reel=gestern den Vortag
-const QS=new URLSearchParams(location.search),REEL=QS.get('reel');
+const QS=new URLSearchParams(location.search),REEL=QS.get('reel'),STADT=QS.has('stadt'); // /?stadt öffnet die offene Karte (stadt.js)
 // Testfahrt: /?karte=baustelle fährt eine Beispielstrecke der Karte. Zählt nicht, meldet nichts, speichert nichts
 const nameOf=k=>MAPS[k].name.toLowerCase().replace('ü','ue'),TEST=Object.keys(MAPS).find(k=>nameOf(k)===QS.get('karte')?.toLowerCase())||null;
 const testDay=()=>{for(let d=20291201;;d++)if(mapOf(d)===TEST)return d};
@@ -90,9 +90,9 @@ function sign(str,s,x,y,w,h,bg,fg,face){const m=text(str,w,h,bg,fg);P(s,x,y,m.po
 function chev(s,x,h,c,w=1.1){const A=acc(s);for(const m of[-1,1])quad(A,P(s,x,h(s)),P(s+.5,x,h(s+.5)),P(s-.1,x+m*w,h(s-.1)),P(s-.6,x+m*w,h(s-.6)),c)}
 // Teile zu einem Netz zusammenfassen
 function part(G,list,mat=solid){const A=new Acc;for(const [g,p,s,c,r] of list)A.geo(base[g],mat4(p,s,r),c);const m=A.mesh(mat);G.add(m);return m}
-const K={T,scene,part,solid,glow,rgb,Acc,acc,quad,placer,text,sign,chev,P,DAY,PANES};
+const K={T,scene,part,base,mat4,solid,glow,rgb,Acc,acc,quad,placer,text,sign,chev,P,DAY,PANES};
 const {sky,topAt,home,panes}=welt(K);
-for(const k in chunks)scene.add(chunks[k].mesh(k.endsWith('g')?glow:solid));
+if(!STADT)for(const k in chunks)scene.add(chunks[k].mesh(k.endsWith('g')?glow:solid));
 
 /* ---------- Löscher zum Einsammeln ---------- */
 const CAN=[['cyl',[0,.55,0],[.42,.85,.42],'#e02b20'],['ball',[0,.96,0],[.42,.3,.42],'#e02b20'],['cyl',[0,1.12,0],[.14,.18,.14],'#2a2433'],['box',[0,1.22,.08],[.1,.06,.34],'#2a2433'],['box',[0,.6,-.21],[.24,.3,.02],'#fff6e6']];
@@ -383,7 +383,7 @@ function drawNews(){const e=$('news');e.hidden=!news.length;if(!news.length)retu
 $('newsgo').onclick=e=>{e.currentTarget.blur();for(const x of news)look[x.k]=x.i;cat=Math.max(0,CATS.findIndex(c=>c[1]===news[0]?.k));news=[];keepLook();post();toPanel('look')};
 $('nick').value=look.name;$('nick').oninput=e=>{look.name=e.target.value.trim().slice(0,14);keepLook()};
 let turn=0;const panel=n=>{for(const i of['main','look','board','sync'])$(i).hidden=i!==n;$('head').hidden=n!=='main';tryOn=null;turn=0;drawLook();drawStreak();if(n==='sync')drawSync();if(n==='board'){board.tab=DAY;drawBoard();refresh()}};
-$('open').onclick=()=>panel('look');$('ok').onclick=()=>{tryOn=null;panel('main');post()};$('toBoard').onclick=()=>panel('board');$('bback').onclick=()=>panel('main');$('toSync').onclick=()=>panel('sync');$('sback').onclick=()=>panel('main');
+$('open').onclick=()=>panel('look');$('ok').onclick=()=>{tryOn=null;panel('main');post()};$('toBoard').onclick=()=>panel('board');$('toStadt').onclick=()=>{location.href='/?stadt'};$('bback').onclick=()=>panel('main');$('toSync').onclick=()=>panel('sync');$('sback').onclick=()=>panel('main');
 $('tday').onclick=()=>{board.tab=DAY;drawBoard()};$('yday').onclick=()=>{board.tab=YDAY;drawBoard();loadY()};
 $('toMenu').onclick=e=>{e.currentTarget.blur();toPanel('look')};$('endBoard').onclick=e=>{e.currentTarget.blur();toPanel('board')};
 $('nick2').oninput=e=>{look.name=e.target.value.trim().slice(0,14);keepLook()};$('signgo').onclick=()=>{if(!look.name){$('nick2').focus();return}$('nick').value=look.name;$('sign').hidden=true;post();drawBoard()};
@@ -457,5 +457,6 @@ $('map').textContent=MAP.def.name;$('claim').textContent=TEST?'Testfahrt. Die Ze
 $('day').textContent=`${DAY%100}.${(DAY/100|0)%100}., Zeit vom Bot: ${fmt(bot.t)} s. Morgen: ${MAPS[mapOf(after(DAY))].name}`+(first?.tries>9?`. Heute ${first.tries.toLocaleString('de')} Versuche, ${first.home} im Ziel`:'');
 drawLook();drawStreak();$('start').textContent='Ausstempeln';$('start').disabled=false;
 if(location.hostname==='localhost')window.feierabend={get p(){return p},get mode(){return mode},get prog(){return prog},get look(){return look},board,inp,pref,tick,start,bot,enc,DAY,wear,setTurn:v=>{turn=v},resetLook,home,get crash(){return crash},get fin(){return fin},cam,scene,rend};
-if(REEL===null){send();requestAnimationFrame(t=>{prev=t;frame(t)})}
+if(STADT){send();(await import('./stadt.js')).stadt({K,T,scene,cam,rend,sky,hemi,sun,me,blob,gOwn,foam,bits,FOAM,look,coarse,calm,fmt,read,write,pref,JOY,soft,MAP,snd:{audio,noise,tone,mix,get on(){return AC&&!mute}},setTime:v=>{time=v},pose})}
+else if(REEL===null){send();requestAnimationFrame(t=>{prev=t;frame(t)})}
 else (await import('./reel.js')).studio({home,topAt,NEXT,T,scene,cam,rend,solid,sky,hemi,sun,fogC,rgb,me,blob,gBot,gOwn,panes,canM,foam,bits,makeRacer,pose,sample,fwd,P,FOAM,INTERN,lookOf,bot,first,DAY,REEL,TRACK,api,fmt,asDay,setTime:v=>{time=v}});

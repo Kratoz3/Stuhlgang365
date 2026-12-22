@@ -39,7 +39,7 @@ class Rag{
     for(let n=0;n<7;n++){for(const [i,j,d,k] of this.l){a.subVectors(this.p[j],this.p[i]);const e=a.length()||1e-6;a.multiplyScalar((e-d)/e*.5*(k||1));this.p[i].add(a);this.p[j].sub(a)}
       for(const [i,j,d] of this.m){a.subVectors(this.p[j],this.p[i]);const e=a.length()||1e-6;if(e<d){a.multiplyScalar((e-d)/e*.5);this.p[i].add(a);this.p[j].sub(a)}}}
     this.down=0;this.p.forEach((p,i)=>this.touch(p,this.q[i],i,env))}
-  touch(p,q,i,env){const r=typeof this.r==='number'?this.r:this.r[i];let [s,x,h]=loc(p,this.s[i]);
+  touch(p,q,i,env){const r=typeof this.r==='number'?this.r:this.r[i];if(env.touch){env.touch(this,p,q,r);return}let [s,x,h]=loc(p,this.s[i]);
     // Hindernisse: auf dem kürzesten Weg hinausschieben
     for(const o of env.near){const ds=s-o.s,dx=x-o.x,a1=o.hs+r-Math.abs(ds),a2=o.hx+r-Math.abs(dx),top=yAt(o.s)+o.h,a3=top+r-p.y;
       if(a1>0&&a2>0&&a3>0){if(a3<=Math.min(a1,a2)||env.t<.08&&a3<.5){const vy=p.y-q.y;p.y+=a3;q.y=p.y+Math.min(0,vy)*.28;q.x+=(p.x-q.x)*.12;q.z+=(p.z-q.z)*.12;this.down++}
@@ -59,15 +59,16 @@ function brick(g,M,s,x,shrink=.8){const B=bbox(g),c=B.getCenter(new V),e=B.getSi
   rag.show=()=>F(g.matrix,rag.p).multiply(inv);return rag}
 
 /* ---------- Der Crash ---------- */
-export function crash(K,r,p,o,v){
-  r.g.updateMatrixWorld(true);const M=r.man.matrixWorld.clone(),Mc=r.chair.matrixWorld.clone(),Mh=r.kit.hat.matrixWorld.clone(),k=r.kit,d=r.doll||=puppe(K,r),fw=new V(Math.sin(at(ch,p.s)),0,Math.cos(at(ch,p.s))),side=new V(-Math.cos(at(ch,p.s)),0,Math.sin(at(ch,p.s))),rnd=n=>(Math.random()-.5)*2*n;
+// W ersetzt die Strecke durch eine freie Umgebung: {h: Fahrtrichtung, y: Bodenhöhe, touch: eigene Berührungsprüfung}
+export function crash(K,r,p,o,v,W=null){
+  r.g.updateMatrixWorld(true);const M=r.man.matrixWorld.clone(),Mc=r.chair.matrixWorld.clone(),Mh=r.kit.hat.matrixWorld.clone(),k=r.kit,d=r.doll||=puppe(K,r),hd=W?W.h:at(ch,p.s),fw=new V(Math.sin(hd),0,Math.cos(hd)),side=new V(-Math.cos(hd),0,Math.sin(hd)),rnd=n=>(Math.random()-.5)*2*n;
   d.on(false);
-  const env={near:C.obs.filter(q=>Math.abs(q.s-p.s)<40),lane:p.lane,t:0,slide:.05},g0=yAt(p.s),pts=REST.map(q=>new V(...q).applyMatrix4(M));
+  const env={near:W?[]:C.obs.filter(q=>Math.abs(q.s-p.s)<40),lane:p.lane,t:0,slide:.05,touch:W?.touch},pts=REST.map(q=>new V(...q).applyMatrix4(M));
   const L=[[SL,SR],[PL,PR],[SL,PL],[SR,PR],[SL,PR],[SR,PL],[HD,SL],[HD,SR],...BONE].map(([i,j])=>[i,j,rest[i].distanceTo(rest[j])]);
   const N=[[HD,PL,.7],[HD,PR,.7],[WL,SL,.26],[WR,SR,.26],[FL,PL,.5],[FR,PR,.5],[KL,SL,.42],[KR,SR,.42],[KL,KR,.2],[FL,FR,.2],[HD,KL,.45],[HD,KR,.45],[WL,PR,.2],[WR,PL,.2]];
   const man=new Rag(pts,L,N,[.13,.13,.12,.12,.17,.08,.08,.08,.08,.09,.09,.09,.09],p.s,p.x);
   // Was über die Kante ragt, fliegt weiter, der Rest wird ausgebremst: daraus entsteht der Überschlag
-  const tall=o.h>1.6,edge=yAt(o.s)+(tall?.9:o.h),up=tall?7.6:5.2+Math.min(3,v*.06),wob=rnd(3.2);
+  const tall=o.h>1.6,edge=(W?W.y:yAt(o.s))+(tall?.9:o.h),up=tall?7.6:5.2+Math.min(3,v*.06),wob=rnd(3.2);
   man.kick((q,i)=>{const over=q.y>edge-.08||i===HD,z=v*(over?(tall?.42:.68):.3);return new V().addScaledVector(fw,z+rnd(1)).addScaledVector(side,p.vx*.3+wob+rnd(1.2)).setY(up+(over?0:2.6)+rnd(.8))});
   k.hat.updateMatrixWorld();const bodies=[man];
   const chair=r.chair,tool=k.tool;K.scene.add(chair,tool);chair.matrixAutoUpdate=tool.matrixAutoUpdate=false;
