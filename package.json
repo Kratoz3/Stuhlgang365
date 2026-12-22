@@ -2,11 +2,11 @@
   "name": "stuhlgang365",
   "private": true,
   "type": "module",
-  "description": "Bürostuhl-Rennen mit täglicher Strecke, Bestenliste und Serien",
+  "description": "Bürostuhl-Rennen mit großen offenen Karten, täglicher Bestenliste und Serien",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "strecken": "node tools/strecken.mjs",
+    "karte": "node tools/karte.mjs",
     "test": "node tools/test.mjs"
   },
   "cloudflare": {

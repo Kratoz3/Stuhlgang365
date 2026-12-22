@@ -1,185 +1,137 @@
-// Der Rechenkern: Strecke, Hindernisse, Physik. Läuft im Spiel UND auf dem Server.
-// Wichtig: Wer hier etwas an Strecke oder Physik ändert, macht alte Protokolle ungültig. Danach "npm run strecken" ausführen.
-import {FIRST,TRACKS} from './tracks.js';
-import {MAPS,ORDER,KIND} from './maps.js';
+// Fahrphysik und Bausteine für Karten, ohne Bild. Spiel und Server benutzen dieselbe Datei: der Server rechnet damit jeden Lauf nach.
+// Die Karten selbst liegen in karten/. use(karte) schaltet um, die exportierten Werte ändern sich dann mit.
+// Achsen: x von West (Büro) nach Ost (Zuhause), z von Nord nach Süd, y nach oben. Blickwinkel h: 0 schaut nach +z, Viertelkreis nach +x.
 export const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, ease=t=>t*t*(3-2*t);
 export const rng=seed=>()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+// Eigener Sinus: rechnet in jedem Browser auf das letzte Bit gleich, damit Läufe später auch auf dem Server nachfahrbar sind
+export const PI=3.141592653589793,TAU=2*PI;
+export const sin=x=>{x-=Math.round(x/TAU)*TAU;if(x>PI/2)x=PI-x;else if(x<-PI/2)x=-PI-x;const q=x*x;return x*(1+q*(-1/6+q*(1/120+q*(-1/5040+q/362880))))},cos=x=>sin(x+PI/2);
+export const DT=1/120,G=23;
+/* ---------- Bausteine für Karten ---------- */
+// Fester Kasten: Oberkante y1, Art, Unterkante y0. Oben kann man fahren, wenn man hinkommt
+export const box=(x0,x1,z0,z1,y1,k,y0=-2)=>({x0,x1,z0,z1,y0,y1,k});
+// Rampe: steigt in Richtung d ('x' oder 'z') von a auf b
+export const ramp=(x0,x1,z0,z1,a,b,d='x',k='rampe')=>({x0,x1,z0,z1,a,b,d,k});
+export const rampY=(r,x,z)=>r.a+(r.b-r.a)*(r.d==='x'?clamp((x-r.x0)/(r.x1-r.x0),0,1):clamp((z-r.z0)/(r.z1-r.z0),0,1));
+export const pick=(R,L)=>L[R()*L.length|0];
+// Kleinkram, der einfach wegfliegt. Masse bremst
+export const MASS={stand:.14,basket:.06,pallet:.2,cone:.03,bin:.08,cart2:.12,pyramid:.12,plant:.06,table:.12,scooter:.07,cement:.16,barrow:.12,customer:.1,dixi:.22,box:.1,trolley:.12,sofa:.18,zwerg:.05,koffer:.04,schild:.05,skier:.1,schneemann:.07,boss:.12,schlitten:.05,waesche:.04,lampe:.07,antenne:.04,taube:.02};
+export const prop=(k,x,z,a=0,y)=>({k,x,z,r:['stand','pallet','table'].includes(k)?.85:.55,m:MASS[k],a,...(y===undefined?{}:{y})});
+// Rand als Rechteck mit runden Ecken
+export const frame=(x0,x1,z0,z1,r)=>(x,z)=>{const mx=(x0+x1)/2,mz=(z0+z1)/2,ax=(x1-x0)/2-r,az=(z1-z0)/2-r,dx=x-mx,dz=z-mz,qx=Math.abs(dx)-ax,qz=Math.abs(dz)-az;if(qx<=0&&qz<=0)return null;
+  if(qx>0&&qz>0){const d=Math.sqrt(qx*qx+qz*qz);return d>r?[-(dx<0?-qx:qx)/d,-(dz<0?-qz:qz)/d,d-r]:null}return qx>qz?(qx>r?[dx<0?1:-1,0,qx-r]:null):(qz>r?[0,dz<0?1:-1,qz-r]:null)};
+// Fährt eine geschlossene Strecke aus Punkten mit festem Tempo ab
+export function loop(pts,v,off=0){const L=[];let sum=0;pts.forEach((p,i)=>{const q=pts[(i+1)%pts.length],dx=q[0]-p[0],dz=q[1]-p[1],l=Math.sqrt(dx*dx+dz*dz);L.push({x:p[0],z:p[1],dx:dx/l,dz:dz/l,l,s:sum});sum+=l});
+  return t=>{let s=(t*v+off*sum)%sum;if(s<0)s+=sum;let e=L[0];for(const q of L)if(s>=q.s)e=q;const d=s-e.s;return{x:e.x+e.dx*d,z:e.z+e.dz*d,vx:e.dx*v,vz:e.dz*v,dx:e.dx,dz:e.dz}}}
+export const mover=(k,at,h,c,r,pts=null)=>{const reach=Math.max(...c.map(Math.abs))+r+2,X=pts?.map(q=>q[0]),Z=pts?.map(q=>q[1]);
+  // Rechteck, in dem er unterwegs ist: wer weit weg ist, muss ihn nicht ausrechnen
+  return{k,at,h,c,r,reach,hang:false,x0:X?Math.min(...X)-reach:-1e9,x1:X?Math.max(...X)+reach:1e9,z0:Z?Math.min(...Z)-reach:-1e9,z1:Z?Math.max(...Z)+reach:1e9}};
+export const NORMAL={thrust:16,jet:10,push:8,cruise:8.5,vmax:36,pad:35,kick:26,slope:.35,side:0,turn:[1.3,2.3,9],hard:13.5,down:2.1,use:26,regen:22,bend:15,climb:0,wind:0,druck:0,tief:-18,sprung:10.2,kante:0};
 
-/* ---------- Karte: Räume, Mittellinie, Höhen, Seitenräume ---------- */
-// Es ist immer genau eine Karte aktiv. use(name) schaltet um, die exportierten Werte unten ändern sich mit.
-const START=7,built={};
-let MAP,ROOMS,cx,cz,cy,ch,ck,LEN,GLASS,FINISH,BR,PANES,WAYS,ids;
-function build(name){const m=MAPS[name],w={name,def:m,cx:[],cz:[],cy:[],ch:[],ck:[]};let x=0,z=0,y=0,h=0,s=0;
-  w.ROOMS=m.rooms.map(q=>({...q}));
-  for(const r of w.ROOMS){ r.s0=s;
-    for(const [len,deg,drop] of r.parts) for(let i=0;i<len;i++){
-      const k=deg*Math.PI/180/len*(1-Math.cos(2*Math.PI*(i+.5)/len));
-      w.cx.push(x);w.cz.push(z);w.cy.push(y);w.ch.push(h);w.ck.push(Math.round(k*1e9)/1e9);
-      h+=k;x+=Math.sin(h);z+=Math.cos(h);y-=drop/len;s++;
-    } r.s1=s; }
-  w.LEN=w.cx.length;w.GLASS=w.ROOMS[5].s1-1;w.FINISH=w.ROOMS[6].s0+165;
-  // s0 Öffnung beginnt, a..b Trennwand, s1 wieder zusammen, W Breite, boost Tempo, auf das der Weg beschleunigt
-  w.BR=m.sides.map(q=>{const o=w.ROOMS[q.room].s0;return{...q,s0:o+q.at[0],a:o+q.at[1],b:o+q.at[2],s1:o+q.at[3]}});
-  w.PANES=[{s:w.GLASS,x:0,w:w.ROOMS[5].hw,h:m.rooms[5].top||5,kind:m.front.glass},...w.BR.filter(b=>b.pane).map(b=>({s:b.a+2,x:b.side*(w.ROOMS[b.room].hw+.2+b.W/2),w:b.W/2-.2,h:b.top,kind:b.pane}))];
-  w.WAYS=m.ways;w.ids=Object.keys(m.ways);return w}
-export function use(name){if(MAP?.name===name)return;MAP=built[name]||=build(name);({ROOMS,cx,cz,cy,ch,ck,LEN,GLASS,FINISH,BR,PANES,WAYS,ids}=MAP)}
-const at=(A,s)=>{s=clamp(s,0,LEN-1.001);const i=s|0;return A[i]+(A[i+1]-A[i])*(s-i)};
-const roomAt=s=>{for(const r of ROOMS)if(s<r.s1)return r;return ROOMS[6]};
-const blend=(s,key)=>{for(let i=1;i<ROOMS.length;i++){const d=s-ROOMS[i].s0;if(Math.abs(d)<7)return lerp(ROOMS[i-1][key],ROOMS[i][key],ease((d+7)/14))}return roomAt(s)[key]};
-const hwAt=s=>blend(s,'hw'), yAt=s=>at(cy,s);
+/* ---------- Die aktive Karte ---------- */
+// Gibt es für die Ansicht: Karte, Start, Ziel, Hindernisse, Orte …
+export let M,START,HOME,SOLID,RAMP,ROUND,PROP,CAN,PAD,PLACE,IDS,CARS,DRAG,GRIP,PHYS,WATER,ground,soil,edge,place,area;
+export function use(m){M=m;({START,HOME,SOLID,RAMP,ROUND,PROP,CAN,PAD,PLACE,CARS,DRAG,ground,soil,edge,place,area}=m);GRIP=m.GRIP||{};PHYS={...NORMAL,...m.PHYS};WATER=m.WATER??-99;IDS=Object.keys(PLACE);gitter()}
+const surf=rampY;
+// Nachschlagegitter: zu jedem Feld von 14 Metern alles, was dort im Weg sein kann. Hält auch große Karten mit tausend Häusern schnell
+const FELD=14,LEER={s:[],r:[],o:[],c:[],p:[],d:[]},FERTIG=new WeakMap;let NAH=new Map;
+export const nah=(x,z)=>NAH.get(Math.floor(x/FELD)*4096+Math.floor(z/FELD))||LEER;
+function gitter(){if(FERTIG.has(M)){NAH=FERTIG.get(M);return}FERTIG.set(M,NAH=new Map);const put=(k,q,x0,x1,z0,z1)=>{for(let a=Math.floor(x0/FELD);a<=Math.floor(x1/FELD);a++)for(let b=Math.floor(z0/FELD);b<=Math.floor(z1/FELD);b++){const i=a*4096+b;let g=NAH.get(i);if(!g)NAH.set(i,g={s:[],r:[],o:[],c:[],p:[],d:[]});g[k].push(q)}},rund=(k,q,x,z,r)=>put(k,q,x-r,x+r,z-r,z+r);
+  for(const b of SOLID)put('s',b,b.x0-2,b.x1+2,b.z0-2,b.z1+2);for(const b of RAMP)put('r',b,b.x0-2,b.x1+2,b.z0-2,b.z1+2);for(const c of ROUND)rund('o',c,c.x,c.z,c.r+2);
+  CAN.forEach((c,i)=>rund('c',i,c.x,c.z,2));PROP.forEach((o,i)=>rund('p',i,o.x,o.z,2));for(const d of PAD)if(d.r)rund('d',d,d.x,d.z,d.r+1);else put('d',d,d.x0,d.x1,d.z0,d.z1)}
 
-const outer=(b,s)=>s<b.s0||s>=b.s1?0:s<b.s0+6?b.W*ease((s-b.s0)/6):s<b.b?b.W:b.W*(b.s1-s)/(b.s1-b.b);
-const laneOf=(s,x)=>BR.find(b=>s>=b.a&&s<b.b&&b.side*x>hwAt(s)+.2)||null;
-function lim(s,lane){const w=hwAt(s);let lo=-w,hi=w;for(const b of BR)if(s>=b.s0&&s<b.s1){const o=w+outer(b,s);
-  if(s<b.a||s>=b.b){if(b.side>0)hi=o;else lo=-o}else if(lane===b){if(b.side>0){lo=w+.4;hi=o}else{hi=-w-.4;lo=-o}}}return[lo,hi]}
-// Bahn: Rampe r lang bis Höhe h, am Ende Kante mit Zusatzhöhe k
-const deckH=(d,s)=>Math.min(1,(s-d.s0)/d.r)*d.h+(d.k&&s>d.s1-3?(s-d.s1+3)/3*d.k:0);
-/* ---------- Hindernisse des Tages ---------- */
-function makeCourse(seed){
-  const R=rng(seed),puddles=[],cans=[],flip=()=>R()<.5?-1:1; let obs=[],gx=0;
-  const put=(k,s,x,keep)=>{const d=KIND[k];obs.push({k,s,x,hs:d[0],hx:d[1],h:d[2],keep})};
-  const decks=MAP.def.decks.map(d=>{const q=ROOMS[d.room],side=d.side==='r'?flip():d.side;return{id:d.id,s0:q.s0+d.at[0],r:d.at[1],s1:q.s0+d.at[2],side,x:side*(q.hw-(d.in||d.hw)),hw:d.hw,h:d.h,k:d.k,boost:d.boost,stick:d.stick,style:d.style}});
-  decks.push({id:'',s0:GLASS-7,r:6.5,s1:GLASS-.5,side:0,x:0,hw:9,h:1.1,k:0,boost:0,style:'ramp'});
-  const free0=s=>{let w=hwAt(s),lo=-w,hi=w;for(const d of decks)if(d.side&&s>d.s0-3&&s<d.s1+3){if(d.side>0)hi=d.x-d.hw;else lo=d.x+d.hw}return[lo,hi]};
-  const lure=[...decks.filter(d=>d.id).map(d=>[d.s0,d.x]),...BR.map(b=>[b.s0+4,b.side*(hwAt(b.s0)-1)])];
-  for(const r of ROOMS){ if(!r.gap)continue;
-    const from=r.s0+(r.from||22), to=r.out?FINISH-12:r.s1-(r.to||10), jump=MAP.def.jump;
-    let n=0;
-    for(let s=from;s<to;s+=r.gap+R()*5,n++){
-      const [lo,hi]=free0(s), free=1.75+R()*.35, w=hwAt(s);
-      gx+=flip()*(1.6+R()*3.4);
-      for(const [q,x] of lure)if(q-s>3&&q-s<38)gx=clamp(gx,x-4.2,x+4.2);
-      gx=clamp(gx,lo+free+.1,hi-free-.1);
-      if(r===ROOMS[jump.room]&&n===jump.row){ // Rampe über eine Tischreihe, daneben eine schmale Lücke
-        const side=gx>0?-1:1; decks.push({id:'jump',s0:s-9,r:5,s1:s-4,side:0,x:side*w*.42,hw:1.7,h:1.2,k:0,boost:0,style:'ramp'});
-        gx=-side*(w-1.9); const wide=KIND[jump.kind][1]; for(let x=-w+wide+.05;x<w-.6;x+=2*wide+.15) if(Math.abs(x-gx)>wide+1.55) put(jump.kind,s+1,x,true);
-        continue; }
-      for(const side of [-1,1]){ let edge=gx+side*free, first=true; const end=side>0?hi:-lo;
-        while(side*edge<end-.5){ const set=r.set, k=set[R()*set.length|0], hx=KIND[k][1];
-          if(side*edge+2*hx>end+.35)break;
-          if(first||R()<.62) put(k,s+(first?0:(R()-.5)*5),edge+side*hx);
-          edge+=side*(2*hx+.25+R()*.7); first=false; } }
-      if(R()<.42) cans.push({s:s+r.gap*.5,x:clamp(gx+(R()-.5)*5,-w+1,w-1),h:0});
-      if(r.wet&&R()<.45) puddles.push({s:s+r.gap*.45,x:clamp(gx+(R()-.5)*3,-w+1.6,w-1.6),hs:2.4,hx:1.5});
-    } }
-  // Anfahrt, Landezone und Öffnungen freihalten
-  const zones=[];
-  for(const d of decks)if(d.id){zones.push([d.s0-18,d.s1+2,d.x-d.hw-.9,d.x+d.hw+.9],[d.s1+(d.id==='jump'?8:0),d.s1+30,d.x-2,d.x+2])}
-  for(const b of BR){const w=hwAt(b.s0),z=(a,c,i,o)=>zones.push(b.side>0?[a,c,i,o]:[a,c,-o,-i]);z(b.s0-13,b.a+3,w-3.1,w+9);z(b.b-1,b.s1+9,w-3,w+9)}
-  const inZ=(o,hs,hx)=>zones.some(z=>o.s+hs>z[0]&&o.s-hs<z[1]&&o.x+hx>z[2]&&o.x-hx<z[3]);
-  obs=obs.filter(o=>o.keep||!inZ(o,o.hs,o.hx));
-  const clear=o=>!decks.some(d=>o.s>d.s0-3&&o.s<d.s1+3&&Math.abs(o.x-d.x)<d.hw+1.6);
-  for(const L of[cans,puddles])L.splice(0,L.length,...L.filter(clear));
-  for(const b of BR)if(b.put){const w=ROOMS[b.room].hw,f=flip(),i=w+.4,o=w+b.W;for(const [k,ds,m,far] of b.put)put(k,b.a+ds,b.side*((f>0)!==!!far?i+m:o-m),true)}
-  for(const d of decks)if(d.id&&d.id!=='jump')cans.push({s:(d.s0+d.r+d.s1)/2,x:d.x,h:d.h});
-  for(const [q,s,x] of MAP.def.cans)cans.push({s:ROOMS[q].s0+s,x,h:0});
-  obs.sort((a,b)=>a.s-b.s);
-  return {obs,decks,puddles,cans,soft:true,map:MAP.name};
-}
-export let C;
-
-/* ---------- Fahrphysik (fester Takt, für Spieler und Bot gleich) ---------- */
-const DT=1/120, G=23;
-const newRun=()=>({s:START,x:0,y:yAt(START),v:11,vx:0,vy:0,t:0,pr:100,empty:false,air:false,slip:0,fire:false,scr:0,n:0,oi:0,quiet:false,code:80,log:[],lane:null,lb:null,on:null,tr:null,tb:0,combo:[],tricks:0,ways:new Set,broken:new Set,got:new Set,splits:[],room:0,rec:[],rt:0,end:null,hit:null,ev:[]});
-// Boden an der Stelle; Bahnen zählen nur, wenn man hoch genug ist. "deckAt" merkt sich die Bahn.
-let deckAt=null;
-function floorAt(s,x,y=1e9){const g=yAt(s);let f=g;deckAt=null;for(const d of C.decks)if(s>=d.s0&&s<=d.s1&&Math.abs(x-d.x)<d.hw+.12){const t=g+deckH(d,s);if(y>t-.45&&t>f){f=t;deckAt=d}}return f}
-const way=(p,id)=>{if(id&&!p.ways.has(id)){p.ways.add(id);p.ev.push('way:'+id)}};
-function step(p,steer,fire,trick){
-  p.t+=DT;
-  if(!fire)p.empty=false;
-  p.fire=fire&&!p.empty&&p.pr>0;
-  if(p.fire){p.pr-=31*DT;if(p.pr<=0){p.pr=0;p.empty=true;p.ev.push('empty')}} else p.pr=Math.min(100,p.pr+25*DT);
-  let a=(p.fire?13:0)-(p.air?.3:1)*(.0078*p.v*p.v+.5);
-  if(!p.air){a-=G*.35*(yAt(p.s+1)-yAt(p.s));const b=Math.max(p.lane?p.lane.boost:0,p.on?p.on.boost:0);if(p.v<b)a+=6+(b-p.v)*4}
-  if(p.v<13)a+=6;
-  p.v=clamp(p.v+a*DT,4,58);
-  const k=at(ck,p.s), grip=(p.air?3.4:p.slip>0?1.3:p.fire?6.5:9);
-  p.slip=Math.max(0,p.slip-DT);
-  p.vx+=(steer*(8+p.v*.13)-p.vx)*Math.min(1,grip*DT)+(p.air?0:k*p.v*p.v*.55*DT);
-  p.x+=p.vx*DT; p.s+=p.v*DT/Math.max(.45,1+k*p.x);
-  // Seitenräume: an der Trennwand entscheidet sich, auf welcher Seite man ist
-  let exit=false;
-  for(const b of BR){if(p.s>=b.a&&p.s<b.b){if(p.lb!==b){p.lb=b;p.lane=laneOf(p.s,p.x);if(p.lane)way(p,b.id)}}else{if(p.lane===b)p.lane=null;if(p.s>=b.b&&p.s<b.s1)exit=true}}
-  const [lo,hi]=lim(p.s,p.lane);
-  const over=p.x>hi-.62?p.x-hi+.62:p.x<lo+.62?lo+.62-p.x:0;
-  if(C.soft&&over>.12){const sg=p.x>hi-.62?1:-1;p.x-=sg*.11;p.vx=-sg*Math.abs(p.vx)*.3}
-  else if(over>0){const sg=p.x>hi-.62?1:-1,hit=Math.abs(p.vx);p.x=sg>0?hi-.62:lo+.62;
-    if(exit&&Math.abs(p.x)>hwAt(p.s)-.62)p.vx=-sg*5;
-    else{if(hit>3){p.v*=.9;p.ev.push('wall')} else p.v-=p.v*.5*DT;p.vx=-sg*hit*.3}}
-  // Seitlich gegen eine erhöhte Bahn
-  for(const d of C.decks)if(d.id&&p.s>=d.s0&&p.s<=d.s1&&Math.abs(p.x-d.x)<d.hw+.5&&p.y<yAt(p.s)+deckH(d,p.s)-.45){const sg=d.side?-d.side:Math.sign(p.x-d.x)||1,hit=Math.abs(p.vx),to=d.x+sg*(d.hw+.5);p.x=C.soft?p.x+clamp(to-p.x,-.11,.11):to;if(hit>4){p.v*=.92;p.ev.push('wall')}p.vx=sg*Math.min(3,hit*.4)}
-  // Höhe: Schwung vom Boden mitnehmen; fällt der Boden schneller weg als man selbst, hebt man ab
-  const f=floorAt(p.s,p.x,p.y);
-  if(p.air){p.vy-=G*DT;p.y+=p.vy*DT;if(p.y<=f){p.y=f;p.air=false;land(p)}}
-  else{const yb=p.y+(p.vy-G*DT)*DT;
-    if(yb>f+.015&&!((p.lane&&p.lane.stick||p.on&&p.on.stick&&deckAt===p.on)&&f>p.y-.4)){p.air=true;p.vy-=G*DT;p.y=yb;p.on=null}
-    else if(C.soft&&f>p.y+.09){p.y+=.08;p.vy=clamp(lerp(p.vy,9.6,.5),-18,11)}
-    else{p.vy=clamp(lerp(p.vy,(f-p.y)/DT,.5),-18,11);p.y=f}}
-  if(!p.air){const d=deckAt&&p.y>=f-.01?deckAt:null;p.on=d;if(d&&p.s>d.s0+d.r-1)way(p,d.id)}
-  // Tricks in der Luft: mit Lenkung 360, ohne Lenkung Salto
+/* ---------- Fahrphysik ---------- */
+export const newRun=()=>({x:START.x,z:START.z,y:START.y,h:START.h,w:0,vx:8*sin(START.h),vz:8*cos(START.h),vy:0,t:0,n:0,pr:100,empty:false,fire:false,air:false,brake:false,wet:false,down:0,lean:0,tr:null,tb:0,jb:0,ab:0,js:false,combo:[],tricks:0,crashes:0,got:new Set,gone:new Set,ways:new Set,zone:'',safe:[],st:0,rec:[],rt:0,log:[],end:null,ev:[],hit:null,pad:0,quiet:false});
+export const speed=p=>Math.sqrt(p.vx*p.vx+p.vz*p.vz);
+export function floor(x,z,y){let f=ground(x,z);const N=nah(x,z);
+  for(const b of N.s)if(b.y1<=y+.45&&b.y1>f&&x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1)f=b.y1;
+  for(const r of N.r)if(x>r.x0&&x<r.x1&&z>r.z0&&z<r.z1){const s=surf(r,x,z);if(s<=y+.45&&s>f)f=s}return f}
+const R0=.62;
+// Aufprall: n zeigt vom Hindernis weg
+function bounce(p,nx,nz,pen,what,ux=0,uz=0){p.x+=nx*pen;p.z+=nz*pen;const vn=(p.vx-ux)*nx+(p.vz-uz)*nz;if(vn>=0)return;const hit=-vn;
+  if(hit>PHYS.hard&&!p.end){p.hit={k:what.k,hit,nx,nz,o:what};p.crashes++;p.down=PHYS.down;p.ev.push('crash');return}
+  p.vx-=nx*vn*1.3;p.vz-=nz*vn*1.3;if(hit>3)p.ev.push('bump:'+Math.min(1,hit/PHYS.hard).toFixed(2));
+  // an der Wand entlang drehen, damit man nicht hängen bleibt
+  const fx=sin(p.h),fz=cos(p.h),fn=fx*nx+fz*nz;if(fn<0)p.h+=(fz*nx-fx*nz>0?1:-1)*Math.min(.02,-fn*.024)}
+export function step(p,steer,fire,brake,trick){
+  p.t+=DT;p.n++;
+  if(p.down>0){p.down-=DT;p.fire=false;p.pr=Math.min(100,p.pr+25*DT);if(p.down<=0){const s=p.safe[0]||START;Object.assign(p,{x:s.x,z:s.z,y:s.y,h:s.h,w:0,vx:0,vz:0,vy:0,air:false,down:0,tr:null,combo:[],safe:[s]});p.ev.push('up')}record(p);return}
+  if(!fire)p.empty=false;p.fire=fire&&!p.empty&&p.pr>0;
+  if(p.fire){p.pr-=PHYS.use*DT;if(p.pr<=0){p.pr=0;p.empty=true;p.ev.push('empty')}}else p.pr=Math.min(100,p.pr+PHYS.regen*DT);
+  p.brake=brake;
+  const v0=speed(p);
+  // Drehen: im Stand auf der Stelle, bei hohem Tempo weite Bögen
+  const q=v0/PHYS.turn[2],rate=PHYS.turn[0]+PHYS.turn[1]/(1+q*q);p.w+=(steer*rate*(p.air?.75:1)-p.w)*Math.min(1,10*DT);p.h-=p.w*DT;
+  const fx=sin(p.h),fz=cos(p.h),lx=fz,lz=-fx;let vf=p.vx*fx+p.vz*fz,vl=p.vx*lx+p.vz*lz;
+  p.wet=!p.air&&p.y<WATER-.2;
+  let a=0;if(p.fire)a+=p.air?PHYS.jet:PHYS.thrust;const on=p.y>ground(p.x,p.z)+.5?'dach':soil(p.x,p.z);p.soil=on;
+  if(!p.air){a-=vf*Math.abs(vf)*DRAG[on]+(Math.abs(vf)>.2?Math.sign(vf)*.9:0);
+    if(p.wet)a-=vf*1.5;
+    if(brake)a+=vf>.6?-24:vf>-5?-9:0;else if(!p.fire&&vf<PHYS.cruise)a+=vf<0?16:PHYS.push*(vf<4?1-.8*Math.abs(steer):1); // voll eingeschlagen dreht man fast auf der Stelle
+    const e=.7,g=floor(p.x+fx*e,p.z+fz*e,p.y+.2)-floor(p.x-fx*e,p.z-fz*e,p.y+.2);a-=G*PHYS.slope*clamp(g/(2*e),-.5,.5);
+    if(PHYS.side){const c=floor(p.x+lx*e,p.z+lz*e,p.y+.2)-floor(p.x-lx*e,p.z-lz*e,p.y+.2);vl-=G*PHYS.side*clamp(c/(2*e),-.6,.6)*DT} // Querneigung zieht zur Seite
+    if(p.pad>0){p.pad-=DT;if(vf<PHYS.pad)a+=PHYS.kick}
+    // Seitwärts rutscht der Stuhl, mit Schub mehr. Ein Teil des Schwungs geht in Fahrtrichtung über
+    const k=Math.min(1,(brake?2.2:p.fire?3.6:5.4)*(GRIP[on]??1)*DT),d=vl*k;vl-=d;if(vf>2)vf+=Math.abs(d)*.45}
+  else{a-=vf*.02;if(PHYS.wind)a-=vf*Math.abs(vf)*PHYS.wind}
+  vf=clamp(vf+a*DT,-7,PHYS.vmax);vl=clamp(vl,-20,20);p.vx=vf*fx+vl*lx;p.vz=vf*fz+vl*lz;p.lean=vl;
+  p.x+=p.vx*DT;p.z+=p.vz*DT;
+  /* Wände, Rampenseiten, Rundes */
+  const N=nah(p.x,p.z),side=(b,y1)=>{if(p.y>=y1-.45||p.y+1.5<=(b.y0??-9))return;const nx=clamp(p.x,b.x0,b.x1),nz=clamp(p.z,b.z0,b.z1);let dx=p.x-nx,dz=p.z-nz;const d2=dx*dx+dz*dz;if(d2>=R0*R0)return;
+    // Knapp unter der Kante: der Stuhl zieht sich noch hoch
+    if(PHYS.kante&&p.vy>-10&&p.y>y1-(p.air?PHYS.kante:.75)&&p.vx*dx+p.vz*dz<=0){if(p.y<y1-.5)p.ev.push('kante');p.y=y1+.02;p.vy=Math.max(p.vy,1.5);p.air=true;p.vx*=.95;p.vz*=.95;return}
+    if(d2>1e-9){const d=Math.sqrt(d2);bounce(p,dx/d,dz/d,R0-d,b)}
+    else{const e=[p.x-b.x0,b.x1-p.x,p.z-b.z0,b.z1-p.z],m=Math.min(...e),i=e.indexOf(m);bounce(p,i===0?-1:i===1?1:0,i===2?-1:i===3?1:0,m+R0,b)}};
+  for(const b of N.s){if(p.x<b.x0-1||p.x>b.x1+1||p.z<b.z0-1||p.z>b.z1+1)continue;side(b,b.y1);if(p.down>0)return;if(b.y0>0&&p.y<b.y0&&p.y+1.5>b.y0&&p.x>b.x0&&p.x<b.x1&&p.z>b.z0&&p.z<b.z1){p.y=b.y0-1.5;p.vy=Math.min(0,p.vy)}}
+  for(const r of N.r){if(p.x<r.x0-1||p.x>r.x1+1||p.z<r.z0-1||p.z>r.z1+1)continue;side(r,surf(r,clamp(p.x,r.x0,r.x1),clamp(p.z,r.z0,r.z1)));if(p.down>0)return}
+  for(const c of N.o){const dx=p.x-c.x,dz=p.z-c.z,r=c.r+R0,d2=dx*dx+dz*dz;if(d2<r*r&&p.y<c.h+(c.y??ground(c.x,c.z))-.4&&(c.y===undefined||p.y+1.5>c.y)){const d=Math.sqrt(d2)||1;bounce(p,dx/d,dz/d,r-d,c);if(p.down>0)return}}
+  for(const c of CARS){if(p.x<c.x0||p.x>c.x1||p.z<c.z0||p.z>c.z1)continue;const k=c.at(p.t);if(Math.abs(p.x-k.x)>c.reach||Math.abs(p.z-k.z)>c.reach)continue;const ky=c.hang?ground(k.x,k.z):k.y||0;if(p.y>ky+c.h-.3||p.y+1.5<ky)continue;for(const o of c.c){const dx=p.x-k.x-k.dx*o,dz=p.z-k.z-k.dz*o,r=c.r+R0,d2=dx*dx+dz*dz;if(d2<r*r){const d=Math.sqrt(d2)||1;bounce(p,dx/d,dz/d,r-d,c,k.vx,k.vz);if(p.down>0)return;break}}}
+  /* Stadtrand */
+  {const e=edge(p.x,p.z);if(e){bounce(p,e[0],e[1],e[2],{k:'hecke'});if(p.down>0)return}}
+  for(const i of N.p){const o=PROP[i];if(p.gone.has(i))continue;const dx=p.x-o.x,dz=p.z-o.z,r=o.r+R0;if(dx*dx+dz*dz<r*r&&Math.abs(p.y-(o.y??ground(o.x,o.z)))<1.2){p.gone.add(i);p.vx*=1-o.m;p.vz*=1-o.m;p.ev.push('prop:'+i)}}
+  /* Höhe wie im Tagesrennen: Schwung mitnehmen, an Kanten abheben */
+  const f=floor(p.x,p.z,p.y);
+  if(p.air){p.vy-=G*DT;p.y+=p.vy*DT;if(p.y<=f){p.y=f;p.air=false;const h=PHYS.druck?hang(p):0;land(p,h);p.vy=h}}
+  else{const yb=p.y+(p.vy-(G+PHYS.druck)*DT)*DT;if(yb>f+.015){p.air=true;p.vy-=G*DT;p.y=PHYS.druck?p.y+p.vy*DT:yb}else if(f>p.y+.09){p.y+=Math.max(.08,(f-p.y)*PHYS.climb);p.vy=clamp(lerp(p.vy,9.6,.5),PHYS.tief,11)}else{p.vy=clamp(lerp(p.vy,(f-p.y)/DT,.5),PHYS.tief,11);p.y=f}}
+  if(p.wet&&!p.was){p.ev.push('splash')}p.was=p.wet;
+  /* Tricks */
+  // Ein Knopf für beides: am Boden springen, in der Luft drehen. Kurz vor der Landung gedrückt, wird es der nächste Sprung
+  p.ab=p.air?p.ab+DT:0;if(!p.air)p.js=false;p.jb=Math.max(0,p.jb-DT);const boden=!p.air||p.ab<.15&&!p.js;
+  if(trick&&boden)p.jb=.12;else if(trick&&!p.tr&&p.vy<0&&p.y-f<-p.vy*.16){p.jb=.2;trick=false}
+  if(p.jb>0&&boden){p.vy=Math.min(17,Math.max(p.vy,-7)+PHYS.sprung*(p.wet?.6:1));p.air=p.js=true;p.jb=p.tb=0;p.ab=1;trick=false;p.ev.push('sprung')}
   p.tb=trick?.18:Math.max(0,p.tb-DT);
   if(p.air&&!p.tr&&p.tb>0){p.tb=0;const k=Math.abs(steer)>.3?Math.sign(steer):0;p.tr={k,t:0,d:k?.4:.52};p.ev.push('whoosh')}
   if(p.tr){p.tr.t+=DT;if(p.tr.t>=p.tr.d){p.combo.push(p.tr.k?1:0);p.tr=null}}
-  for(let i=p.oi;i<C.obs.length;i++){const o=C.obs[i];if(o.s<p.s-4){p.oi=i+1;continue}if(o.s>p.s+4)break;
-    const ds=Math.abs(p.s-o.s),dx=p.x-o.x;
-    if(ds<o.hs+.5&&Math.abs(dx)<o.hx+.45&&p.y-yAt(o.s)<o.h-.12){
-      const pen=o.hx+.45-Math.abs(dx);
-      if(pen<.3){const sg=Math.sign(dx)||1;p.x=o.x+sg*(o.hx+.47);p.vx=sg*4;p.v*=.8;p.ev.push('bump')}
-      else{p.end='crash';p.hit=o;p.ev.push('crash')}}}
-  for(const q of C.puddles)if(!p.air&&Math.abs(p.s-q.s)<q.hs&&Math.abs(p.x-q.x)<q.hx){if(!p.slip)p.ev.push('slip');p.slip=.55}
-  C.cans.forEach((c,i)=>{if(!p.got.has(i)&&Math.abs(p.s-c.s)<.9&&Math.abs(p.x-c.x)<1.15&&Math.abs(p.y-yAt(c.s)-c.h)<1.4){p.got.add(i);p.pr=100;p.empty=false;p.v=Math.min(58,p.v+3);p.ev.push('can:'+i)}});
-  PANES.forEach((g,i)=>{if(!p.broken.has(i)&&p.s>g.s){p.broken.add(i);if(Math.abs(p.x-g.x)<g.w)p.ev.push('glass:'+i)}});
-  const n=p.room+1;if(n<ROOMS.length&&p.s>=ROOMS[n].s0){p.room=n;p.splits.push(p.t);p.ev.push('room')}
-  if(!p.quiet&&p.t>=p.rt){p.rt+=1/20;const q=p.tr?ease(p.tr.t/p.tr.d)*6.283:0;p.rec.push([+p.s.toFixed(2),+p.x.toFixed(2),+p.y.toFixed(2),+p.vx.toFixed(1),p.fire?1:0,p.tr&&p.tr.k?+(q*p.tr.k).toFixed(2):0,p.tr&&!p.tr.k?+q.toFixed(2):0])}
-  if(p.s>=FINISH&&!p.end){p.end='done';p.ev.push('done')}
+  for(const i of N.c){const c=CAN[i];if(!p.got.has(i)&&Math.abs(p.x-c.x)<1.5&&Math.abs(p.z-c.z)<1.5&&Math.abs(p.y-c.y)<1.8){p.got.add(i);p.pr=100;p.empty=false;p.ev.push('can:'+i)}}
+  if(!p.air&&p.pad<=0)for(const d of N.d)if((d.y===undefined||Math.abs(p.y-d.y)<1.2)&&(d.r?(p.x-d.x)**2+(p.z-d.z)**2<d.r*d.r&&(d.hoch||fx*d.dx+fz*d.dz>.4):p.x>d.x0&&p.x<d.x1&&p.z>d.z0&&p.z<d.z1&&fx>.4)){if(d.hoch){p.vy=d.hoch;p.air=p.js=true;p.ab=1;p.pad=.1;p.ev.push('feder');break}p.pad=.45;p.ev.push('pad');break}
+  /* Orte */
+  const w=place(p);if(w&&!p.ways.has(w)){p.ways.add(w);p.ev.push('way:'+w)}
+  p.st+=DT;if(p.st>.25&&!p.air&&!p.wet){p.st=0;if(!N.s.some(b=>p.y<b.y1-.45&&p.y+1.5>b.y0&&p.x>b.x0-1.6&&p.x<b.x1+1.6&&p.z>b.z0-1.6&&p.z<b.z1+1.6)&&!N.o.some(c=>(p.x-c.x)**2+(p.z-c.z)**2<(c.r+1.7)**2)){p.safe.push({x:p.x,z:p.z,y:p.y,h:p.h});if(p.safe.length>4)p.safe.shift()}}
+  record(p);
+  if(p.x>HOME.gate&&p.x<HOME.gate+10&&Math.abs(p.z-(HOME.z||0))<HOME.w){p.end='done';p.ev.push('done')}
 }
-function land(p){const soft=Math.min(1,-p.vy/16);p.vy=0;p.ev.push('land:'+soft);
-  if(p.tr&&p.tr.t>p.tr.d*.78){p.combo.push(p.tr.k?1:0);p.tr=null}
-  if(p.tr){p.v*=.72;p.vx+=p.tr.k*4;p.tr=null;p.combo=[];p.ev.push('fumble')}
-  else if(p.combo.length){const n=p.combo.length;p.tricks+=n;p.v=Math.min(58,p.v+2.6*n);p.pr=Math.min(100,p.pr+35*n);p.empty=false;p.ev.push('trick:'+p.combo.join(''));p.combo=[]}}
-function pilot(p,plan){ // Computergegner; "plan" nennt die Nebenwege, die er nimmt
-  const look=16+p.v*1.05,mid=(b)=>b.side*(hwAt(b.s0)+b.W/2);let want=null;
-  if(plan){for(const d of C.decks)if(plan.has(d.id)&&p.s>d.s0-19&&p.s<d.s1)want=d.x;
-    for(const b of BR)if(plan.has(b.id)&&p.s>b.s0-12&&p.s<b.a)want=p.s<b.s0+2?b.side*(hwAt(b.s0)-1.1):mid(b)}
-  const lane=p.lane&&p.s+3<p.lane.b?p.lane:null,w0=hwAt(p.s+p.v*.5),[lo,hi]=lane?lim(p.s,lane):[-w0,w0];let best=want??0,bc=want===null?1e9:0;
-  if(want===null)for(let x=lo+1;x<=hi-1;x+=.45){let c=Math.abs(x-p.x)*.7+(lane?0:Math.abs(x)*.12);
-    for(const o of C.obs){const d=o.s-p.s;if(d<-1)continue;if(d>look)break;
-      if(Math.abs(x-o.x)<o.hx+.85)c+=60*(1.25-d/look);
-      const tt=Math.max(0,d-o.hs-.6)/p.v, rx=p.x+clamp(x-p.x,-9*tt,9*tt);
-      if(Math.abs(rx-o.x)<o.hx+.7)c+=70*(1.2-d/look)}
-    for(const d of C.decks)if(d.id&&d.s1>p.s&&d.s0-p.s<look&&Math.abs(x-d.x)<d.hw+.8)c+=70*(1.2-Math.max(0,d.s0-p.s)/look);
-    if(c<bc){bc=c;best=x}}
-  const e=best-p.x;p.bf=p.bf?p.pr>4:p.pr>55;let tr=false;
-  if(plan&&p.air&&!p.tr){const h=p.y-floorAt(p.s+p.v*.5,p.x,p.y),tm=(p.vy+Math.sqrt(Math.max(0,p.vy*p.vy+2*G*h)))/G;tr=tm>.62}
-  return [clamp((e-p.vx*.1)*.9,-1,1),p.bf&&Math.abs(e)<2.6&&bc<45,tr];
-}
-function simBot(plan){const p=newRun();let u=[0,false],n=0;while(!p.end&&p.t<90){const q=n++%6===0;if(q)u=pilot(p,plan);step(p,u[0],u[1],q&&u[2])}p.ev=[];return p}
-// Strecke gilt erst, wenn der Bot auf dem Hauptweg und auf allen Nebenwegen ankommt
-const without=x=>new Set(ids.filter(i=>i!==x));
-const botPlan=(day,i)=>{const q=rng(day+i),a=ids[q()*ids.length|0];return new Set([a,ids[(ids.indexOf(a)+2+(q()*5|0))%ids.length]])};
-// Welche Karte ist an welchem Tag dran? Steht fest in tracks.js, danach reihum
-export const mapOf=day=>{const n=dayNo(day)-dayNo(FIRST),k=TRACKS[n]?.[2];return ORDER[k??((n%ORDER.length)+ORDER.length)%ORDER.length]};
-export function pickCourse(day){let b,i;const keep=C;use(mapOf(day));try{for(i=0;i<400;i++){C=makeCourse(day*64+i);b=simBot(botPlan(day,i));
-  if(b.end==='done'&&[null,...MAP.def.split.map(without)].every(x=>simBot(x).end==='done'))break}return{c:C,bot:b,i}}finally{setCourse(keep)}}
-// Die Auswahl kostet Rechenzeit, deshalb steht sie für die nächsten Jahre fertig in tracks.js: je Tag [Variante, Bot-Zeit, Karte]
-const dayNo=n=>Math.round(Date.UTC(n/1e4|0,(n/100|0)%100-1,n%100)/864e5);
-export const known=day=>TRACKS[dayNo(day)-dayNo(FIRST)]||null;
-export function courseOf(day){const k=known(day);use(mapOf(day));if(!k){const q=pickCourse(day);return{c:q.c,botT:q.bot.t,i:q.i}}return{c:makeCourse(day*64+k[0]),botT:k[1],i:k[0]}}
-export function botRun(day,course){const keep=C;setCourse(course.c);try{return simBot(botPlan(day,course.i))}finally{setCourse(keep)}}
-export function setCourse(c){C=c;if(c)use(c.map)}
-
+function record(p){if(p.quiet)return;if(p.t>=p.rt){p.rt+=1/20;const q=p.tr?ease(p.tr.t/p.tr.d)*TAU:0;p.rec.push([+p.x.toFixed(2),+p.z.toFixed(2),+p.y.toFixed(2),+p.h.toFixed(3),p.fire?1:0,p.tr&&p.tr.k?+(q*p.tr.k).toFixed(2):0,p.tr&&!p.tr.k?+q.toFixed(2):0,p.down>0?1:0])}}
+// Wie schnell der Boden unter einem wegfällt. Damit bleibt man nach der Landung am Hang, statt weiterzuhüpfen
+function hang(p){const e=.03;return clamp((floor(p.x+p.vx*e,p.z+p.vz*e,p.y+.2)-floor(p.x,p.z,p.y+.2))/e,PHYS.tief,8)}
+function land(p,h=0){const s=clamp((h-p.vy)/16,0,1);p.vy=0;p.ev.push('land:'+s.toFixed(2));if(p.tr&&p.tr.t>p.tr.d*.78){p.combo.push(p.tr.k?1:0);p.tr=null}
+  if(p.tr){p.vx*=.72;p.vz*=.72;p.tr=null;p.combo=[];p.ev.push('fumble')}else if(p.combo.length){const n=p.combo.length,v=speed(p),k=v>1?Math.min(PHYS.vmax,v+2.6*n)/v:1;p.tricks+=n;p.vx*=k;p.vz*=k;p.pr=Math.min(100,p.pr+35*n);p.empty=false;p.ev.push('trick:'+p.combo.join(''));p.combo=[]}}
 /* ---------- Eingaben als Protokoll: daraus lässt sich jeder Lauf exakt nachrechnen ---------- */
-// Alle 2 Takte ein Wert: (Lenkung -20..20 + 20)*4 + Löscher*2 + Trick
-const drive=(p,c)=>{step(p,((c>>2)-20)/20,!!(c&2),!!(c&1)&&p.n%2===0);p.n++};
-const enc=L=>{let o='';for(let i=0;i<L.length;){let j=i;while(j<L.length&&L[j]===L[i]&&j-i<1295)j++;o+=L[i].toString(36).padStart(2,'0')+(j-i).toString(36).padStart(2,'0');i=j}return o};
+// Je 2 Takte ein Wert: (Lenkung -20..20 + 20)*8 + Löscher*4 + Bremse*2 + Sprung oder Trick
+export const code=(s,f,b,t)=>(Math.round(clamp(s,-1,1)*20)+20)*8+(f?4:0)+(b?2:0)+(t?1:0);
+export const drive=(p,c)=>step(p,((c>>3)-20)/20,!!(c&4),!!(c&2),!!(c&1)&&p.n%2===0);
+export const ZU_LANG=120; // Sekunden. Wer länger braucht, darf weiterfahren, aber die Zeit zählt nicht mehr
+export const enc=L=>{let o='';for(let i=0;i<L.length;){let j=i;while(j<L.length&&L[j]===L[i]&&j-i<1295)j++;o+=L[i].toString(36).padStart(2,'0')+(j-i).toString(36).padStart(2,'0');i=j}return o};
 const valid=s=>typeof s==='string'&&s.length>0&&s.length<=60000&&s.length%4===0&&/^[0-9a-z]+$/.test(s);
-// Spielt ein Protokoll nach und liefert den Lauf, egal ob Ziel oder Crash. null = Unsinn oder nicht zu Ende.
-export function replay(s,c,quiet=false){if(!valid(s))return null;const keep=C;setCourse(c);
-  try{const p=newRun();p.quiet=quiet;for(let i=0;i<s.length&&!p.end;i+=4){const k=parseInt(s.slice(i,i+2),36),n=parseInt(s.slice(i+2,i+4),36);if(k>163||!n)return null;for(let j=0;j<n&&!p.end;j++){if(p.t>120)return null;drive(p,k);if(!p.end)drive(p,k)}if(quiet)p.ev.length=0}p.ev=[];return p.end?p:null}finally{setCourse(keep)}}
-export const resim=(s,c)=>{const p=replay(s,c);return p&&p.end==='done'?p:null};
-// Wie ähnlich sind zwei Protokolle? 1 = gleich. Damit fallen abgeschriebene Läufe auf.
-export function alike(a,b){const un=s=>{const o=[];for(let i=0;i<s.length;i+=4){const k=parseInt(s.slice(i,i+2),36);for(let n=parseInt(s.slice(i+2,i+4),36);n>0;n--)o.push(k)}return o},x=un(a),y=un(b),m=Math.max(x.length,y.length);let g=0;for(let i=Math.min(x.length,y.length)-1;i>=0;i--)if(x[i]===y[i])g++;return m?g/m:0}
-
-use('office');
-export {MAP,ROOMS,START,LEN,GLASS,FINISH,at,roomAt,blend,hwAt,yAt,BR,outer,laneOf,lim,PANES,deckH,WAYS,DT,G,newRun,floorAt,step,pilot,simBot,ids,drive,enc,cx,cz,cy,ch,ck};
+export const dec=s=>{const o=[];for(let i=0;i<s.length;i+=4){const k=parseInt(s.slice(i,i+2),36);for(let n=parseInt(s.slice(i+2,i+4),36);n>0;n--)o.push(k)}return o};
+// Spielt ein Protokoll auf der aktiven Karte nach und liefert den Lauf, auch wenn er nicht im Ziel endet. null = Unsinn oder zu lang
+export function replay(s,quiet=false){if(!valid(s))return null;const p=newRun();p.quiet=quiet;
+  for(let i=0;i<s.length&&!p.end;i+=4){const k=parseInt(s.slice(i,i+2),36),n=parseInt(s.slice(i+2,i+4),36);if(k>327||!n)return null;for(let j=0;j<n&&!p.end;j++){if(p.t>ZU_LANG)return null;drive(p,k);if(!p.end)drive(p,k)}if(quiet)p.ev.length=0}p.ev=[];return p}
+export const resim=s=>{const p=replay(s);return p&&p.end?p:null};
+// Wie ähnlich sind zwei Protokolle? 1 = gleich. Damit fallen abgeschriebene Läufe auf
+export function alike(a,b){const x=dec(a),y=dec(b),m=Math.max(x.length,y.length);let g=0;for(let i=Math.min(x.length,y.length)-1;i>=0;i--)if(x[i]===y[i])g++;return m?g/m:0}
+// Karten liegen als gepackte Tabellen vor (tools/karte.mjs). Hier wieder in Objekte mit lauter gleichen Feldern wandeln
+export const entpacken=({f,z})=>z.map(r=>{const o={};for(let i=0;i<f.length;i++)o[f[i]]=r[i]===null?undefined:r[i];return o});
+// Fährt eine Liste von Wegpunkten ab. Für Tests und als Beispiel
+export function pilot(p,route,mem){const q=route[mem.i]||route.at(-1),dx=q[0]-p.x,dz=q[1]-p.z,d=Math.hypot(dx,dz),v=speed(p);if(d<Math.max(q[2]||7,v>38?v*.32:0)&&mem.i<route.length-1){if(q[4])mem.j=true;mem.i++;return pilot(p,route,mem)}
+  let e=Math.atan2(dx,dz)-p.h;e-=Math.round(e/TAU)*TAU;const n=route[mem.i+1];let turn=0;if(n){let g=Math.atan2(n[0]-q[0],n[1]-q[1])-Math.atan2(dx,dz);g-=Math.round(g/TAU)*TAU;turn=Math.abs(g)}
+  const lim=turn>.5&&d<v*(v>34?1.6:1.1)?(q[3]||PHYS.bend):99;return[clamp(-e*2.4,-1,1),Math.abs(e)<.45&&v<lim&&(mem.f=mem.f?p.pr>3:p.pr>35),Math.abs(e)>1.3&&v>9||v>lim+3,!!mem.j&&!(mem.j=false)]}

@@ -1,22 +1,23 @@
 # Stuhlgang 365
 
-Bürostuhl-Rennen mit täglicher Strecke, Bestenliste, Geistern, Serien und Kostümen. Läuft als Cloudflare Worker mit D1-Datenbank.
+Bürostuhl-Rennen auf großen offenen Karten. Jeden Tag eine Karte, dazu Bestenliste, Geister, Serien und Kostüme. Läuft als Cloudflare Worker mit D1-Datenbank.
 
 ## Aufbau
 
-- `public/index.html`, `public/game.js`: das Spiel (Bild, Ton, Steuerung, Menüs)
-- `public/sim.js`: Strecke und Physik. **Spiel und Server benutzen dieselbe Datei.**
-- `public/maps.js`: die Karten (Büro, Baustelle, Supermarkt) mit Räumen, Nebenwegen, Hindernissen, Farben und Sprüchen
-- `public/welt.js`: baut die Karte des Tages als 3D-Bild, `public/zuhause.js`: das Couch-Finale, `public/puppe.js`: Ragdoll
+- `public/index.html`, `public/game.js`: das Spiel (Kamera, Steuerung, Menüs, Bestenliste)
+- `public/sim.js`: Fahrphysik. **Spiel und Server benutzen dieselbe Datei.**
+- `public/karten.js`: Liste der Karten und welche wann dran ist. `TESTPHASE = true` erlaubt jeden Tag jede Karte (Auswahl im Menü, ab zwei Karten), jede mit eigener Bestenliste. Auf `false` zählt nur noch die Karte des Tages
+- `public/karten/<id>.js`: Plan einer Karte (Gelände, Fahrgefühl, Beläge, Orte, Verkehr), `<id>-daten.js`: fertig gebaute Häuser, Rampen, Kleinkram und die Fahrten vom Bot, `<id>-bild.js`: wie sie aussieht
+- `tools/karten/<id>.mjs`: Bauplan dazu. `npm run karte <id>` baut die Daten neu, sucht die Bot-Fahrten und macht 150 Testfahrten
+- `src/karten.js`: dieselben Karten für den Server
+- `public/bau.js`: Baukasten, der aus Plan und Bild die sichtbare Welt macht, `public/bauteile.js`: Kleinteile (Kisten, Menschen, Möbel)
+- `public/fahrer.js`: Fahrer, Stühle, Kostüme, `public/puppe.js`: Ragdoll, `public/zuhause.js`: das Couch-Finale, `public/ton.js`: Ton
 - `public/items.js`: Kostüme und wodurch man sie freischaltet
-- `public/tracks.js`: vorberechnete Streckenauswahl bis Ende 2029
 - `public/impressum.html`, `public/datenschutz.html`: Pflichtseiten, das Kontaktformular steht im Impressum (`public/kontakt.js`)
 - `public/verwaltung.html`: Läufe verstecken, Namen löschen, Spieler sperren (mit `ADMIN_KEY`)
-- `public/offen.js` (Bild, Kamera, Steuerung, Menü) und `public/offen-sim.js` (Fahrphysik): die offenen Karten unter `/?offen`, unabhängig vom Tagesrennen. Zeiten bleiben auf dem Gerät. Direkt öffnen: `/?offen=bergstadt`, `/?offen=flughafen`, `/?offen=ski`, `/?offen=stadt`. Der Trick-Knopf springt am Boden, in der Luft macht er den Trick (nur auf den offenen Karten)
-- `public/offen/`: je Karte ein Plan (`ski.js`: Gelände, Hindernisse, Rampen, Orte, Tempo) und ein Bild (`ski-bild.js`). Neue Karte: beide Dateien anlegen und in `KARTEN` in `public/offen.js` eintragen
-- `public/reel.js`: Reel-Studio, macht aus den besten fünf Läufen ein Hochkant-Video. Öffnen unter `/?reel` oder `/?reel=gestern`
-- Testfahrt ohne Wertung: `/?karte=buero`, `/?karte=baustelle`, `/?karte=supermarkt`
 - `src/index.js`: der Server, `src/namen.js`: Namensfilter
+
+Eine bestimmte Karte öffnen: `/?karte=bergstadt`
 
 ## Veröffentlichen
 
@@ -42,8 +43,8 @@ Nachrichten stehen immer in der Verwaltung. Damit sie zusätzlich ins Postfach g
 
 ## Wichtig bei Änderungen
 
-- Wer Strecke oder Physik in `sim.js` ändert, macht die Läufe des laufenden Tages ungültig. Danach `npm run strecken` ausführen und am besten kurz nach Mitternacht veröffentlichen.
-- Neue Karte: in `maps.js` eintragen, hinten an `ORDER` anhängen, in `welt.js` neue Hindernisse zeichnen, dann `npm run strecken`. Das Skript lässt heute und morgen unverändert, damit laufende Bestenlisten gültig bleiben.
+- Wer `sim.js` oder den Plan einer Karte ändert, macht die heutigen Läufe auf ihr ungültig. Danach `npm run karte <id>` ausführen und am besten kurz nach Mitternacht veröffentlichen.
+- Neue Karte: Bauplan in `tools/karten/`, Plan und Bild in `public/karten/` anlegen, `npm run karte <id>`, dann in `public/karten.js` hinten anfügen und in `src/karten.js` eintragen. Prüfen mit `npm test -- <id>`.
 - Neue Kostüme in `items.js` immer hinten anfügen, denn gespeichert wird die Nummer.
 
 ## Was der Server prüft

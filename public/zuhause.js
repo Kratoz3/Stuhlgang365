@@ -1,11 +1,17 @@
 // Das Finale: Hinter der Ziellinie steht das eigene Haus. Der Fahrer kracht durch die Tür, fliegt auf die Couch,
 // fängt sein Bier und schaut fern. Alles hängt nur von der Zeit seit dem Ziel ab, deshalb sieht es im Spiel,
 // in der Wiederholung und im Reel gleich aus. Auf die gewertete Zeit hat es keinen Einfluss.
-import {FINISH,LEN,G,at,yAt,ch,clamp,lerp,ease} from './sim.js';
+import {G,clamp,lerp,ease} from './sim.js';
 import {puppe,SL,SR,PL,PR,HD,EL,ER,WL,WR,KL,KR,FL,FR} from './puppe.js';
 export const FLUG=.66,FANG=.78; // Sekunden von der Tür bis zur Couch und vom Aufprall bis zum Bier
-export function zuhause(K){
-  const {T,scene,part,placer,P,quad,acc,rgb,sign}=K,V=T.Vector3,HS=FINISH+24,SO=HS+8,W=4.7,TOP=3.7,y0=yAt(HS),H=Math.PI/2,dyn=new T.Group;scene.add(dyn);
+// ort = {x, y, z} der Haustür. Man kommt von Westen. garten tauscht Farben der Wiese aus, etwa gegen Schnee
+export function zuhause(K,ort,garten={}){
+  // Eigene Koordinaten: s nach vorn (Osten), x nach links, FINISH ist die Ziellinie 24 Meter vor der Tür
+  const {T,scene,part,base,mat4,Acc,rgb,text}=K,V=T.Vector3,FINISH=0,HS=FINISH+24,LEN=HS+20,ch=0,at=()=>Math.PI/2,yAt=()=>ort.y||0,X0=ort.x-HS,Z0=ort.z||0;
+  const P=(s,x,y,o=new V)=>o.set(X0+s,y,Z0+x),teile={},acc=(s,g)=>teile[g?'g':'s']||=new Acc,quad=(A,a,b,c,d,lo,hi)=>K.quad(A,a,b,c,d,garten[lo]||lo,garten[hi]||hi);
+  const placer=(s,x,y,yaw=0)=>{const F=new T.Matrix4().makeRotationY(at()+yaw).setPosition(P(s,x,y));return(g,p,sz,c,r,gl)=>acc(s,gl).geo(base[g],F.clone().multiply(mat4(p,sz,r)),c)};
+  const sign=(str,s,x,y,w,h,bg,fg)=>{const m=text(str,w,h,bg,fg);P(s,x,y,m.position);m.rotation.y=at()+Math.PI;scene.add(m)};
+  const SO=HS+8,W=4.7,TOP=3.7,y0=yAt(HS),H=Math.PI/2,dyn=new T.Group;scene.add(dyn);
   const sm=u=>ease(clamp(u,0,1)),grp=(l,mat)=>{const q=new T.Group;part(q,l,mat);dyn.add(q);return q};
   // Objekt in Streckenkoordinaten setzen; yaw = 0 schaut in Fahrtrichtung
   const put=(o,s,x,y,yaw=0,rx=0,rz=0)=>{P(s,x,y0+y,o.position);o.rotation.set(rx,at(ch,s)+yaw,rz,'YXZ')};
@@ -73,7 +79,7 @@ export function zuhause(K){
     if(t<f.door){ // noch auf dem Stuhl unterwegs zur Haustür
       if(d.live){d.off();r.chair.position.set(0,0,0);r.chair.rotation.set(0,0,0)}
       const e=t/f.door;f.s=o.s+f.sp*t;f.x=o.x*(1-sm(e*1.05));f.y=Math.max(yAt(f.s),o.y+(o.vy||0)*t-G*t*t/2);f.vx=-o.x*(sm(e*1.05+.02)-sm(e*1.05-.02))/.04/f.door;
-      K.pose(r,f.s,f.x,f.y,clamp(f.vx,-9,9),false,f.y>yAt(f.s)+.05);beerAt(f,t,null);P(f.s,f.x,f.y+1,f.p);return f}
+      K.haltung(r,f.s,f.x,f.y,clamp(f.vx,-9,9),false,f.y>yAt(f.s)+.05);beerAt(f,t,null);P(f.s,f.x,f.y+1,f.p);return f}
     if(!d.live){d.on();d.root.position.set(0,0,0)}
     // Der Stuhl bleibt an der Fußmatte hängen, überschlägt sich und bleibt neben dem Loch liegen
     r.piv.rotation.set(0,0,0);{const c=t-f.door,w=clamp(c/1.15,0,1),z=clamp((c-1.15)/.45,0,1);P(HS-.7+ease(Math.min(1,w*1.1))*2.7,1.75*w,y0+4*1.25*w*(1-w)+4*.18*z*(1-z)+.05,r.g.position);r.g.rotation.set(0,at(ch,HS)+w*2.2,0,'YXZ');r.chair.rotation.set(w*(6.283+1.45),0,w*.35);r.chair.position.set(0,.42*w,0)}
@@ -106,5 +112,5 @@ export function zuhause(K){
     return lerp(port?74:56,port?62:46,near)+b*(port?6:4)}
   const reset=()=>{door.visible=true;broken.visible=false;idle();step0()};
   const still={door:9e9,land:9e9};function step0(){const k=-1;put(sofa,SO,0,0,Math.PI);seat.forEach((q,i)=>put(q,SO+.02,-(i-1)*.8,.55,Math.PI));put(pouf,SO-1.05,0,0);put(table,SO+.2,-1.95,0);put(pill[0],SO+.1,1.02,.92,Math.PI,-.2);put(pill[1],SO+.1,-1,.92,Math.PI,-.2);put(cat,SO-.1,.78,.66,Math.PI);beerAt(still,0,null)}
-  step0();
-  return{HS,SO,begin,step,cam,slow,events,fx,reset,screen,hand,end(f){f.r.doll.off();f.r.chair.position.set(0,0,0);f.r.chair.rotation.set(0,0,0);f.r.piv.rotation.set(0,0,0)}}}
+  step0();scene.add(teile.s.mesh(K.solid),teile.g.mesh(K.glow));
+  return{HS,SO,FINISH,P,begin,step,cam,slow,events,fx,reset,screen,hand,end(f){f.r.doll.off();f.r.chair.position.set(0,0,0);f.r.chair.rotation.set(0,0,0);f.r.piv.rotation.set(0,0,0)}}}

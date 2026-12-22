@@ -105,5 +105,5 @@ export function bild(B){
       for(const b of P.DAECHER)if(['turm','riegel','markt','lager'].includes(b.art)||b.x0<-650)rc([b.x0-.2,b.x1+.2,b.z0-.2,b.z1+.2],b.art==='turm'?'#5b6f94':b.art==='riegel'?'#ffb02e':b.art==='markt'?'#e0553a':b.art==='lager'?'#3f8f86':'#dc9c70');
       for(const q of P.HOEFE)if(q[4]!=='markt')rc(q,{park:'#7fb35c',hof:'#9cc47c',treppe:'#c9b79c',zick:'#b5653f',platz:'#e6d3b0',bau:'#b98455'}[q[4]]);
       for(const g of P.GLEIS)rc([g.x0,g.x1,g.z0,g.z1],'#e02b20');
-      const C={dom:'#fff6e6',domturm:'#5f8f80',office:'#2a5a8a',heim:'#e02b20',balken:'#f3b21c',beet:'#4f8a4c',container:'#d9593a'};for(const b of S.SOLID)if(C[b.k])rc([b.x0,b.x1,b.z0,b.z1],C[b.k])}}
+      const C={dom:'#fff6e6',domturm:'#5f8f80',office:'#2a5a8a',heim:'#e02b20',balken:'#f3b21c',beet:'#4f8a4c',container:'#d9593a',marktdach:'#e0553a'};for(const b of S.SOLID)if(C[b.k])rc([b.x0,b.x1,b.z0,b.z1],C[b.k])}}
 }

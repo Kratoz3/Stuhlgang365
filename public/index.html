@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <title>Stuhlgang 365</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<meta name="description" content="Stuhlgang 365: Mit Bürostuhl und Feuerlöscher von der Arbeit auf die Couch. Büro, Baustelle, Supermarkt: jeden Tag eine andere Strecke. Wer ist heute am schnellsten draußen?">
-<meta property="og:title" content="Stuhlgang 365: Wer ist heute am schnellsten draußen?"><meta property="og:description" content="Mit Bürostuhl und Feuerlöscher von der Arbeit auf die Couch. Jeden Tag eine andere Strecke."><meta property="og:type" content="website"><meta property="og:image" content="vorschau.jpg"><meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="Stuhlgang 365: Mit Bürostuhl und Feuerlöscher von der Arbeit auf die Couch. Über Straßen, Rampen und Dächer, jeder sucht sich seinen eigenen Weg. Wer ist heute am schnellsten zu Hause?">
+<meta property="og:title" content="Stuhlgang 365: Wer ist heute am schnellsten zu Hause?"><meta property="og:description" content="Mit Bürostuhl und Feuerlöscher von der Arbeit auf die Couch. Über Straßen, Rampen und Dächer, wie du willst."><meta property="og:type" content="website"><meta property="og:image" content="https://stuhlgang365.de/vorschau.jpg"><meta property="og:url" content="https://stuhlgang365.de/"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><meta name="theme-color" content="#f0a672">
 <script src="boot.js"></script>
 <style>
@@ -33,40 +33,41 @@ button.go:active{transform:translateY(4px);box-shadow:0 1px 0 var(--deep)}
 
 <style>
 #hud{position:fixed;inset:0;pointer-events:none;color:#fff;text-shadow:0 2px 0 rgba(42,28,43,.75),0 0 14px rgba(42,28,43,.8)}
-#clock{position:absolute;top:52px;left:0;right:0;text-align:center;font-size:58px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
-#split{position:absolute;top:112px;left:0;right:0;text-align:center;font-size:24px;font-weight:800}
+#clock{position:absolute;right:16px;top:50px;text-align:right;font-size:46px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
+#split{position:absolute;right:16px;top:96px;max-width:calc(100vw - 200px);text-align:right;font-size:20px;line-height:1.15;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #split.good{color:#b9ffd0}#split.bad{color:#ffd0c4}
-#room{position:absolute;top:26%;left:16px;right:16px;text-align:center;font-size:42px;line-height:1.05;font-weight:800;opacity:0;transition:opacity .35s}
-#room.on{opacity:1}
-#way{position:absolute;top:18px;left:16px;right:168px;height:14px;background:rgba(42,28,43,.45);border-radius:7px}
-#way i{position:absolute;top:-3px;width:20px;height:20px;margin-left:-10px;border-radius:50%;border:3px solid #fff;background:var(--red)}
-#way i.bot{background:#8a7f93;transform:scale(.7)}
-#way i.own{background:var(--mint);transform:scale(.7)}
-#kmh{position:absolute;left:18px;top:50px;font-size:32px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
-#kmh small{display:block;font-size:17px;margin-top:2px}
+#kmh{position:absolute;right:16px;top:124px;text-align:right;font-size:26px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums;transform-origin:100% 0}
+#kmh small{font-size:17px;margin-left:4px}
+#karte{position:absolute;left:10px;top:10px;width:min(168px,calc(100vw - 176px))}
+#smap{position:static;display:block;width:100%;height:auto;border-radius:12px;background:rgba(42,28,43,.4)}
+#ziel{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:5px;font:800 24px/1 "Barlow Condensed","Arial Narrow",sans-serif}#ziel svg{width:34px;height:34px;filter:drop-shadow(0 2px 0 rgba(42,28,43,.6))}
+#ort{position:absolute;top:27%;left:16px;right:16px;text-align:center;font-size:38px;line-height:1.05;font-weight:800;opacity:0;transition:opacity .3s}#ort.on{opacity:1}#ort small{display:block;font-size:22px;color:#ffe08a;margin-top:4px}
+#stop{position:absolute;left:41px;bottom:254px;width:76px;height:76px;padding:0;border-radius:50%;pointer-events:auto;touch-action:none;font-size:19px;background:var(--paper);box-shadow:inset 0 -7px 0 #d9c6a5;opacity:.75}#stop.on{background:#ffc93c;box-shadow:inset 0 4px 0 #c08d1c;opacity:1}
 #fire{position:absolute;left:20px;bottom:26px;width:118px;height:118px;padding:0;border-radius:50%;pointer-events:auto;touch-action:none;color:#fff;font-size:21px;line-height:1;text-shadow:none;background:conic-gradient(#fff calc(var(--p,100)*1%),rgba(42,28,43,.5) 0);box-shadow:none}
 #fire span{position:absolute;inset:9px;border-radius:50%;background:var(--red);display:grid;place-items:center;box-shadow:inset 0 -9px 0 var(--deep)}
 #fire.on span{background:#ff5a3c;box-shadow:inset 0 5px 0 var(--deep)}
 #fire.empty span{background:#6f6272;box-shadow:inset 0 -9px 0 #493f4c}
-#trick{position:absolute;left:37px;bottom:158px;width:84px;height:84px;padding:0;border-radius:50%;pointer-events:auto;touch-action:none;font-size:21px;background:var(--paper);box-shadow:inset 0 -7px 0 #d9c6a5;opacity:.5}
+#trick{position:absolute;left:37px;bottom:158px;width:84px;height:84px;padding:0;border-radius:50%;pointer-events:auto;touch-action:none;font-size:21px;background:var(--paper);box-shadow:inset 0 -7px 0 #d9c6a5;opacity:.92}
 #trick.on{opacity:1;background:#ffc93c;box-shadow:inset 0 -7px 0 #c08d1c}
-#tricktext{position:absolute;top:34%;left:16px;right:16px;text-align:center;font-size:56px;line-height:1;font-weight:800;color:#ffe08a;opacity:0;transform:scale(.7);transition:opacity .15s,transform .15s}
+#tricktext{position:absolute;top:41%;left:16px;right:16px;text-align:center;font-size:56px;line-height:1;font-weight:800;color:#ffe08a;opacity:0;transform:scale(.7);transition:opacity .15s,transform .15s}
 #tricktext.on{opacity:1;transform:none}#tricktext.bad{color:#ffd0c4}
 #sound{position:fixed;top:6px;right:12px;width:48px;height:44px;min-height:44px;padding:0;background:none;color:#fff;z-index:5;display:grid;place-items:center}
 #sound svg{width:28px;height:28px;filter:drop-shadow(0 2px 0 rgba(42,28,43,.5))}
 #oben{position:fixed;top:6px;right:60px;z-index:5;display:flex}#oben[hidden]{display:none}#oben button{width:48px;height:44px;min-height:44px;padding:0;background:none;box-shadow:none;color:#fff;display:grid;place-items:center;touch-action:none}#oben svg{width:28px;height:28px;filter:drop-shadow(0 2px 0 rgba(42,28,43,.5))}#oben button:active{transform:scale(.88)}
+@media(max-height:600px){#stop{left:150px;bottom:30px}#karte{width:126px}}
 #sound.off .waves{display:none}#sound:not(.off) .cross{display:none}
 </style>
 <div id="hud" hidden>
-  <div id="way"><i class="bot"></i><i class="own" hidden></i><i class="me"></i></div>
+  <div id="karte"><canvas id="smap"></canvas><div id="ziel"><svg viewBox="-12 -12 24 24"><path d="M0-10 8 8 0 4-8 8Z" fill="#e02b20" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg><span></span></div></div>
   <div id="clock" class="num">0,00</div>
   <div id="split" class="num"></div>
-  <div id="room" class="num"></div>
+  <div id="ort" class="num"></div>
   <div id="kmh" class="num"><b id="kmhv">0</b><small>km/h</small></div>
   <div id="tricktext" class="num"></div>
   <div id="stick" aria-hidden="true"><i></i></div>
   <div id="pad" aria-hidden="true" hidden><i></i><i></i></div>
-  <button id="trick" aria-label="Trick in der Luft">Trick</button>
+  <button id="stop" aria-label="Bremsen und rückwärts">Bremse</button>
+  <button id="trick" aria-label="Springen, in der Luft Trick">Sprung</button>
   <button id="fire" aria-label="Feuerlöscher zünden"><span>Zünden</span></button>
 </div>
 <div id="oben" hidden>
@@ -81,27 +82,23 @@ button.go:active{transform:translateY(4px);box-shadow:0 1px 0 var(--deep)}
 #how .seg{display:flex;gap:4px;width:min(calc(100% - 24px),380px);margin:10px auto 0;padding:4px;border-radius:10px;background:rgba(42,28,43,.7)}
 #how .seg button{flex:1;min-height:44px;padding:4px 6px;font-size:21px;background:none;color:#fff}#how .seg button[aria-pressed=true]{background:var(--paper);color:var(--ink)}
 #how .go{display:block;margin:12px auto 0;font-size:26px;min-height:54px;padding:6px 34px}
-#how .hand{position:absolute;border:3px dashed rgba(255,255,255,.75);border-radius:16px;padding:12px}
-#how b{display:block;font:800 25px/1.1 "Barlow Condensed","Arial Narrow",sans-serif;color:#ffe08a}
-#howl{left:8px;bottom:14px;width:40%;height:400px}#howr{right:12px;bottom:14px;width:calc(60% - 24px);height:400px}
-#hud{z-index:2}#hud.how>:not(#stick,#pad,#trick,#fire){display:none}#hud.how{pointer-events:none}#hud.how button{pointer-events:none;opacity:1}#hud.how #stick{opacity:1}
+#howr{position:absolute;right:16px;bottom:172px;width:calc(58% - 24px);font-size:16px}
+#how b{display:block;font:800 25px/1.1 "Barlow Condensed","Arial Narrow",sans-serif;color:#ffe08a}#how b+span{display:block;margin-bottom:12px}
+#hud{z-index:2}#hud.how>:not(#stick,#pad,#trick,#fire,#stop){display:none}#hud.how{pointer-events:none}#hud.how button{pointer-events:none;opacity:1}#hud.how #stick{opacity:1}
 #stick{position:absolute;right:44px;bottom:44px;width:112px;height:112px;border-radius:50%;border:4px solid rgba(255,255,255,.85);background:rgba(42,28,43,.28);opacity:.55}
 #pad{position:absolute;right:14px;bottom:26px;width:min(208px,calc(60% - 24px));height:112px;display:flex;gap:8px;opacity:.72}
 #pad i{flex:1;border-radius:16px;background:var(--paper);box-shadow:inset 0 -8px 0 #d9c6a5;display:grid;place-items:center}
 #pad i::before{content:"";border:20px solid transparent;border-right:28px solid var(--ink);border-left:0;margin-top:-6px}#pad i+i::before{border-right:0;border-left:28px solid var(--ink)}
 #pad i.on{background:#ffc93c;box-shadow:inset 0 5px 0 #c08d1c}#hud.how #pad{opacity:1}
-#hud.home>:not(#clock,#split,#tricktext){display:none}
-#stick.pull{border-color:transparent;background:none}#stick.pull i{inset:20px}
-@media(max-height:650px){#how .hand{height:290px!important;font-size:0}#how .hand b{font-size:21px}}
-#stick.on{opacity:.95}#stick i{position:absolute;inset:24px;border-radius:50%;background:#fff;box-shadow:inset 0 -6px 0 #d9c6a5}
-#stick::before,#stick::after{content:"";position:absolute;top:50%;margin-top:-9px;border:9px solid transparent}#stick::before{left:-30px;border-right-color:#fff}#stick::after{right:-30px;border-left-color:#fff}
+#hud.home>:not(#clock,#tricktext){display:none}
+@media(max-height:620px){#how h2{padding-top:14px;font-size:30px}#howr{font-size:15px}}@media(max-height:500px){#how{text-align:center}#how h2{display:none}#how .seg{display:inline-flex;width:290px;margin:52px 4px 0}#howr{left:0;right:0;bottom:16px;margin:auto;width:300px}#how b+span{margin-bottom:6px}}
+#stick.on{opacity:.95}#stick i{will-change:transform;position:absolute;inset:24px;border-radius:50%;background:#fff;box-shadow:inset 0 -6px 0 #d9c6a5}
 </style>
 <section id="how" hidden><h2>So steuerst du</h2>
   <div class="seg" role="group" aria-label="Lenkart"><button data-m="joy">Joystick</button><button data-m="drag">Ziehen</button><button data-m="btn">Tasten</button></div>
   <div class="seg" role="group" aria-label="Lenkgefühl"><button data-f="0">Ruhig</button><button data-f="1">Normal</button><button data-f="2">Direkt</button></div>
   <button class="go" id="howgo">Alles klar, los</button>
-  <div id="howl" class="hand"><b>Linker Daumen</b>Zünden halten gibt Schub. Trick geht nur in der Luft</div>
-  <div id="howr" class="hand"><b>Rechter Daumen</b><span id="howtxt"></span></div></section>
+  <div id="howr"><b>Linker Daumen</b><span>Zünden halten gibt Schub. Sprung hüpft, in der Luft wird es ein Trick</span><b>Rechter Daumen</b><span id="howtxt"></span></div></section>
 
 <style>
 .row2{display:flex;gap:10px;margin-top:12px}.row2 button{flex:1 1 auto;width:auto;margin:0;padding:8px 6px;font-size:20px}.row2 .soft{flex-shrink:0}.row2 .go{width:auto!important;font-size:22px!important;min-height:52px!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -116,12 +113,12 @@ button.go:active{transform:translateY(4px);box-shadow:0 1px 0 var(--deep)}
 #menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:12px;align-items:center;text-align:center;padding:52px 18px 22px;pointer-events:none}
 #menu h1{margin:0;font-size:clamp(44px,14.6vw,112px);line-height:.88;font-weight:800;color:#fff;text-shadow:0 5px 0 var(--deep)}
 #menu header{margin-bottom:auto}#menu #heute{margin-top:16px;font:800 30px/1 "Barlow Condensed","Arial Narrow",sans-serif}#menu #claim{margin-top:6px}
-#menu header p{margin-top:12px;color:#fff;font-weight:700;text-shadow:0 2px 0 rgba(42,28,43,.6)}
+#menu header p{margin-top:12px;color:#fff;font-weight:700;text-shadow:0 1px 2px rgba(42,28,43,.9),0 0 10px rgba(42,28,43,.75)}
 .card{width:min(100%,430px);background:var(--paper);border-radius:10px;padding:16px;pointer-events:auto;box-shadow:0 6px 0 rgba(42,28,43,.35)}
 .card .go{width:100%;font-size:30px;min-height:64px}
-.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 12px;margin:0 0 14px;text-align:left;font-size:15px;line-height:1.3}
+.keys{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;margin:0 0 14px;text-align:left;font-size:15px;line-height:1.3}
 .keys b{display:block}
-.modus{display:flex;gap:4px;margin:-4px 0 12px;padding:4px;border-radius:10px;background:#f1dfc0}.modus button{flex:1;min-height:44px;padding:4px 6px;font-size:20px;background:none}.modus button[aria-pressed=true]{background:var(--ink);color:#fff}
+#karten{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:122px;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;margin:0 0 12px}#karten button{min-height:46px;padding:4px;font-size:20px;line-height:1.05;background:#f1dfc0}#karten small{display:block;font:600 13px/1.1 Barlow,sans-serif}#karten button[aria-pressed=true]{background:var(--red);color:#fff}
 .day{margin-top:4px;font-size:15px;text-wrap:balance}
 .soft{width:100%;margin-top:14px;background:#f1dfc0;font-size:21px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #look{text-align:left}
@@ -135,6 +132,8 @@ button.go:active{transform:translateY(4px);box-shadow:0 1px 0 var(--deep)}
 #tiles button[aria-pressed=true]{border-color:var(--red);background:#fff}#tiles .shut{background:#e2d3ba;color:#75655f}#tiles small{font:500 13px/1.1 Barlow,system-ui,sans-serif}#tiles svg{width:12px;height:12px;vertical-align:-1px;margin-right:3px}
 #dots{display:flex;gap:6px;margin-top:10px}#dots button{flex:1;min-height:38px;height:38px;max-width:44px;padding:0;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #d9c6a5}#dots button[aria-pressed=true]{box-shadow:0 0 0 3px var(--red)}
 #lnote{min-height:39px;margin:8px 0;font-size:14.5px;line-height:1.35}
+@media(max-height:760px){#eplan{width:70%}.eng #eplan{display:none}}@media(max-height:680px){#eplan{width:62%}#end h2{font-size:34px}#end .big{font-size:46px}#end .card{padding:12px 16px}#end .go,#end .row button:last-child{min-height:56px}}@media(max-height:520px){#eplan{display:none}#end{padding:12px}#end .card{width:min(100%,660px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 20px}#elist{grid-column:2;grid-row:1/4;border:0!important;margin:0!important;padding:0!important;align-content:start}#news,#sign{grid-column:1/-1;margin:8px 0 0;padding:6px 10px}#sign{padding:0}#sign label{display:none}#sign input{height:44px}#sign button{min-height:44px;padding:4px 14px}#end .row,#end .row2{margin-top:10px}#end .row2 button{min-height:56px}}
+@media(max-height:480px){#head{display:none}#menu{justify-content:center;padding:10px}}
 @media(max-height:680px){#tiles{height:110px}#lnote{min-height:20px;margin:6px 0}#nick{height:44px}#look .row button{min-height:50px}}
 .foot{display:flex;flex-wrap:wrap;gap:0 14px;justify-content:center;margin-top:4px;font-size:14px}.foot a,.foot button{color:var(--ink);font:500 14px/1.3 Barlow,system-ui,sans-serif;min-height:40px;padding:0;background:none;display:grid;place-items:center;text-decoration:underline;text-underline-offset:3px}
 #sync{text-align:left}#sync h2{margin:0 0 6px;font-size:30px;line-height:1}#sync p{font-size:15px;line-height:1.4}#sync label{display:block;margin-top:14px;font-weight:700}#snote{min-height:21px;margin-top:8px}
@@ -170,7 +169,7 @@ button.go:active{transform:translateY(4px);box-shadow:0 1px 0 var(--deep)}
     <div class="row2"><button class="soft" id="sback">Zurück</button><button class="soft" id="wipe">Meine Daten löschen</button></div>
   </div>
   <div class="card" id="main">
-    <div class="modus" role="group" aria-label="Spielmodus"><button aria-pressed="true">Tagesrennen</button><button id="toStadt" aria-pressed="false">Offene Karten</button></div>
+    <div id="karten" role="group" aria-label="Karte wählen" hidden></div>
     <div class="keys" id="keys"></div>
     <button class="go" id="start" disabled>Lädt …</button>
     <div class="row2"><button class="soft" id="open">Look</button><button class="soft" id="toBoard">Bestenliste</button><button class="soft" id="howto">Steuerung</button></div>
@@ -180,10 +179,11 @@ button.go:active{transform:translateY(4px);box-shadow:0 1px 0 var(--deep)}
 </main>
 
 <style>
-#end{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:18px 18px 22px;pointer-events:none}
-#end h2{margin:0;font-size:46px;line-height:1;font-weight:800}
-#end .big{font-size:64px;line-height:1;font-weight:800;color:var(--red);font-variant-numeric:tabular-nums}
-#end dl{display:grid;grid-template-columns:1fr auto;gap:2px 12px;margin:12px 0 16px;border-top:2px dashed #d9c6a5;padding-top:10px}
+#end .card{max-height:100%;overflow-y:auto;touch-action:pan-y}#end{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:18px 18px 22px;pointer-events:none}
+#end h2{margin:0;font-size:40px;line-height:1;font-weight:800}
+#end .big{font-size:56px;line-height:1;font-weight:800;color:var(--red);font-variant-numeric:tabular-nums}
+#eplan{position:static;display:block;width:78%;height:auto;margin:0 auto 6px}#end .big{line-height:1}
+#end dl{display:grid;grid-template-columns:1fr auto;gap:2px 12px;margin:8px 0 12px;border-top:2px dashed #d9c6a5;padding-top:10px}
 #end dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
 #end .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start}
 #end .row button:last-child{min-height:64px;background:#f1dfc0}
@@ -196,8 +196,9 @@ button.go:active{transform:translateY(4px);box-shadow:0 1px 0 var(--deep)}
 <section id="end" hidden aria-live="polite"><div class="card">
   <h2 id="etitle"></h2><p id="etext"></p><div id="ebig" class="num big"></div>
   <div id="news" hidden><b id="newst"></b><button id="newsgo">Anziehen</button></div>
+  <canvas id="eplan" aria-hidden="true"></canvas>
   <dl id="elist"></dl>
-  <div id="sign" hidden><label for="nick2">Name für die Bestenliste</label><div><input id="nick2" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false"><button id="signgo">Eintragen</button></div></div>
+  <div id="sign" hidden><label for="nick2">Name für die Bestenliste</label><div><input id="nick2" placeholder="Dein Name" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false"><button id="signgo">Eintragen</button></div></div>
   <div class="row"><button class="go" id="again">Nochmal</button><button id="replay">Replay</button></div>
   <div class="row2"><button class="soft" id="endBoard">Bestenliste</button><button class="soft" id="toMenu">Look</button><button class="soft" id="endHow">Steuerung</button><button class="soft" id="share" hidden>Teilen</button></div>
 </div></section>
