@@ -22,16 +22,19 @@ async function api(path,{method='GET',body,ms=9000}={}){const a=new AbortControl
 // Der Tag kommt vom Server, damit alle dieselbe Strecke fahren. Ohne Netz zählt die Berliner Uhrzeit.
 const berlin=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,+x.value]));return p.year*1e4+p.month*100+p.day};
 // Reel-Studio: /?reel zeigt heute, /?reel=gestern den Vortag
-const REEL=new URLSearchParams(location.search).get('reel');
-const [first]=await Promise.all([api(REEL==='gestern'?'/yesterday':'/day',{ms:5000}).catch(()=>null),Promise.race([Promise.all(['800 40px "Barlow Condensed"','700 16px Barlow'].map(f=>document.fonts.load(f))).catch(()=>{}),new Promise(r=>setTimeout(r,2500))])]);
-const DAY=first?.day||berlin(),ENDS=first?Date.now()+first.left*1000:0,over=()=>ENDS?Date.now()>ENDS+1500:berlin()!==DAY;
+const QS=new URLSearchParams(location.search),REEL=QS.get('reel');
+// Testfahrt: /?karte=baustelle fährt eine Beispielstrecke der Karte. Zählt nicht, meldet nichts, speichert nichts
+const nameOf=k=>MAPS[k].name.toLowerCase().replace('ü','ue'),TEST=Object.keys(MAPS).find(k=>nameOf(k)===QS.get('karte')?.toLowerCase())||null;
+const testDay=()=>{for(let d=20291201;;d++)if(mapOf(d)===TEST)return d};
+const [first]=await Promise.all([TEST?null:api(REEL==='gestern'?'/yesterday':'/day',{ms:5000}).catch(()=>null),Promise.race([Promise.all(['800 40px "Barlow Condensed"','700 16px Barlow'].map(f=>document.fonts.load(f))).catch(()=>{}),new Promise(r=>setTimeout(r,2500))])]);
+const DAY=TEST?testDay():first?.day||berlin(),ENDS=first?Date.now()+first.left*1000:0,over=()=>TEST?false:ENDS?Date.now()>ENDS+1500:berlin()!==DAY;
 const TRACK=courseOf(DAY),bot=botRun(DAY,TRACK);setCourse(TRACK.c);
 
 /* ---------- Speicher nur in diesem Browser ---------- */
 const KEY='feierabend:3:'+DAY;let save={tries:0,best:null,rec:null,splits:null,ways:[],up:null};
 try{save=Object.assign(save,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
-try{for(const k of Object.keys(localStorage)){const m=/^feierabend:\d:(\d{8})$/.exec(k);if(m&&k!==KEY&&REEL===null)localStorage.removeItem(k)}}catch(e){}
-const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
+try{for(const k of Object.keys(localStorage)){const m=/^feierabend:\d:(\d{8})$/.exec(k);if(m&&k!==KEY&&REEL===null&&!TEST)localStorage.removeItem(k)}}catch(e){}
+const store=()=>{if(!TEST)try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
 
 const FOAM=[['#ffffff'],['#fff6e0','#c99a6a','#8a5532'],['#d9772e','#e0a83a','#7f9a45','#b5502a'],['#dd2a1e','#c41f16'],['#ff5fa2','#ffd23f','#4fc3f7','#7ed957','#b388ff','#ffffff'],['#e8352a','#f58a2e','#ffd93b','#5cc26a','#4a9be0','#7a5fd0','#d966b0']];
 // Fortschritt: an welchen Tagen gefahren, längste Serie, Leistungen
@@ -48,7 +51,7 @@ const owned=(k,i)=>owns(prog,k,i),YDAY=before(DAY);
 const adopt=m=>{if(!m)return;prog={days:m.days,max:m.max,boss:m.boss,bot:m.bot,ways:m.ways};keepProg()};
 if(first?.me)adopt(first.me);else if(first&&CODE&&REEL===null){CODE=null;write('feierabend:code',null)}
 const ITEMS=Object.entries(LOCK).flatMap(([k,v])=>Object.entries(v).map(([i,l])=>({k,i:+i,name:OPT[k][i],...l})));
-let news=[];function earn(o){const had=ITEMS.filter(x=>owned(x.k,x.i));merge({...o,days:[...prog.days,DAY]});news.push(...ITEMS.filter(x=>owned(x.k,x.i)&&!had.includes(x)));keepProg()}
+let news=[];function earn(o){if(TEST)return;const had=ITEMS.filter(x=>owned(x.k,x.i));merge({...o,days:[...prog.days,DAY]});news.push(...ITEMS.filter(x=>owned(x.k,x.i)&&!had.includes(x)));keepProg()}
 let rival=null;const PLAIN=Object.fromEntries(LK.map(k=>[k,0])),INTERN={...PLAIN,extra:2,shirt:1,face:0};
 let look={name:'',...PLAIN};
 if(first?.me&&!read('feierabend:look')){LK.forEach((k,i)=>look[k]=first.me.look[i]||0);look.name=first.me.name}
@@ -262,7 +265,7 @@ function tickHome(real){const a=fin.t;slow=calm?1:home.slow(fin,a);fin.t+=real*s
   mix(fin.t<fin.door?fin.sp:0,false,fin.t>=fin.door);
   if(fin.t<fin.door-.03)return false;const port=innerHeight>innerWidth,f=home.cam(fin,fin.t,port,cpos,tgt),sh=calm?0:shake*.08;cpos.x+=rnd(sh);cpos.y+=rnd(sh);cam.position.copy(cpos);cam.up.set(0,1,0);cam.lookAt(tgt);F=f;cam.fov=f;cam.updateProjectionMatrix();camS=home.HS+4;return true}
 function finish(){const why=p.found||!prog.days.includes(DAY)||!prog.bot&&p.t<bot.t;earn({bot:p.t<bot.t?1:0,ways:save.ways.length>=ids.length?1:0});last=pack();mode='done';gBot.g.visible=gOwn.g.visible=false;endAt=3.6;goHome(last);$('hud').classList.add('home');const old=save.best;p.isBest=old===null||p.t<old;p.old=old;if(p.isBest){save.best=p.t;save.rec=p.rec;save.splits=p.splits}
-  if(!save.up||p.t<save.up.t-1e-9){save.up={t:p.t,log:enc(p.log)};board.rank='prüfe';report()}else if(why)report();store();
+  if(!save.up||p.t<save.up.t-1e-9){save.up={t:p.t,log:enc(p.log)};board.rank=TEST?null:'prüfe';report()}else if(why)report();store();
   [523,659,784,1047].forEach((f,i)=>tone(f,.3,.3,f,'triangle',i*.11));const f=fwd(p.s,new T.Vector3);for(let i=0;i<3;i++)burst(P(FINISH+6+i*7,rnd(5),p.y+3),40,['#e02b20','#ffffff','#f3c23c','#3f8f86'],7,f,.3)}
 function results(){const L=[],done=last.end==='done',opp=rival?rival.name:'Der Praktikant',ot=rival?rival.run.t:bot.t;
   if(done){$('etitle').textContent=p.isBest&&p.old!==null?'Neuer Bestlauf':look.name?look.name+' hat Feierabend!':'Feierabend!';$('ebig').textContent=fmt(last.t)+' s';
@@ -282,7 +285,7 @@ const board={state:first?'on':'off',tab:DAY,sel:null,day:{[DAY]:first,[YDAY]:nul
 function rowsOf(day){const d=board.day[day],today=day===DAY,L=(d?.top||[]).map((e,i)=>({id:e.id,t:e.t,name:e.name||'Namenlos',look:lookOf(e.look),no:i+1,mine:e.id===board.uid}));
   if(today&&save.up&&!L.some(e=>e.mine))L.push({id:'me',t:save.up.t,name:look.name||'Du',look,no:Number.isInteger(board.rank)?board.rank:'–',mine:true});
   if(d||today)L.push({id:'bot',t:today?bot.t:d.bot,name:'Praktikant',no:'Bot',look:INTERN});return L.sort((a,b)=>a.t-b.t)}
-function drawRank(){const e=$('rank');if(!e)return;const h=board.day[DAY]?.home||0;e.textContent=board.rank==='prüfe'?'wird geprüft …':board.rank==='abgelehnt'?'nicht bestätigt':Number.isInteger(board.rank)?board.rank+' von '+Math.max(h,board.rank):!save.up?'noch offen':'gerade offline'}
+function drawRank(){const e=$('rank');if(!e)return;const h=board.day[DAY]?.home||0;e.textContent=TEST?'zählt nicht':board.rank==='prüfe'?'wird geprüft …':board.rank==='abgelehnt'?'nicht bestätigt':Number.isInteger(board.rank)?board.rank+' von '+Math.max(h,board.rank):!save.up?'noch offen':'gerade offline'}
 function drawBoard(){drawRank();if($('board').hidden)return;const day=board.tab,today=day===DAY,rows=rowsOf(day);
   if(!rows.some(x=>x.id===board.sel))board.sel=null;
   $('list').replaceChildren(...rows.map(e=>{const li=document.createElement('li'),b=document.createElement('button');b.className=(e.mine?'mine ':'')+(e.id===board.sel?'sel':'');b.disabled=!today;b.setAttribute('aria-pressed',e.id===board.sel);for(const [t,k] of[[e.no,'no'],[e.name,'nm'],[fmt(e.t)+' s','tm']]){const q=document.createElement('span');q.className=k;q.textContent=t;b.append(q)}b.onclick=()=>{board.sel=board.sel===e.id?null:e.id;drawBoard()};li.append(b);return li}));
@@ -301,9 +304,9 @@ async function loadY(){if(board.day[YDAY])return;try{board.day[YDAY]=await api('
 /* ---------- Läufe melden: nur die, die etwas ändern. Ohne Netz wartet die Meldung ---------- */
 let tries=0,sending=false,queue=[];try{queue=JSON.parse(read('feierabend:queue','[]')).filter(q=>q.day>=YDAY).slice(-6)}catch(e){}
 const keepQueue=()=>write('feierabend:queue',JSON.stringify(queue));
-function report(){queue.push({day:DAY,log:enc(p.log)});if(queue.length>6)queue.shift();keepQueue();send()}
+function report(){if(TEST)return;queue.push({day:DAY,log:enc(p.log)});if(queue.length>6)queue.shift();keepQueue();send()}
 async function ensure(){if(CODE)return;const o=await api('/player',{method:'POST',body:{name:look.name,look:LK.map(k=>look[k])}});CODE=o.code;board.uid=o.id;write('feierabend:code',CODE)}
-async function send(){if(sending||!queue.length)return;sending=true;const n=tries;let again=false;
+async function send(){if(TEST||sending||!queue.length)return;sending=true;const n=tries;let again=false;
   try{await ensure();const o=await api('/run',{method:'POST',body:{...queue[0],tries:n}});tries-=n;queue.shift();adopt(o.me);board.uid=o.me.id;if(o.rank)board.rank=o.rank;again=true}
   catch(e){if([400,409,413,422].includes(e.status)){queue.shift();again=true;if(board.rank==='prüfe')board.rank='abgelehnt'}else if(e.status===401){CODE=null;write('feierabend:code',null);again=e.why==='code'&&!send.once;send.once=true}else if(board.rank==='prüfe')board.rank=null}
   sending=false;keepQueue();if(again&&queue.length)send();else if(again)refresh();else drawBoard()}
@@ -450,7 +453,7 @@ function tick(real){
 
 /* ---------- Start ---------- */
 $('keys').innerHTML=(coarse?[]:[['← → oder A, D','Lenken'],['Leertaste halten','Löscher gibt Schub'],['↓ in der Luft','Trick, sauber landen gibt Tempo']]).map(([a,b])=>`<div><b>${a}</b>${b}</div>`).join('');
-$('map').textContent=MAP.def.name;$('claim').textContent=MAP.def.claim;
+$('map').textContent=MAP.def.name;$('claim').textContent=TEST?'Testfahrt. Die Zeit zählt nicht.':MAP.def.claim;$('heute').firstChild.data=TEST?'Test: ':'Heute: ';
 $('day').textContent=`${DAY%100}.${(DAY/100|0)%100}., Zeit vom Bot: ${fmt(bot.t)} s. Morgen: ${MAPS[mapOf(after(DAY))].name}`+(first?.tries>9?`. Heute ${first.tries.toLocaleString('de')} Versuche, ${first.home} im Ziel`:'');
 drawLook();drawStreak();$('start').textContent='Ausstempeln';$('start').disabled=false;
 if(location.hostname==='localhost')window.feierabend={get p(){return p},get mode(){return mode},get prog(){return prog},get look(){return look},board,inp,pref,tick,start,bot,enc,DAY,wear,setTurn:v=>{turn=v},resetLook,home,get crash(){return crash},get fin(){return fin},cam,scene,rend};
