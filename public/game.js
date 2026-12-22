@@ -22,7 +22,7 @@ async function api(path,{method='GET',body,ms=9000}={}){const a=new AbortControl
 // Der Tag kommt vom Server, damit alle dieselbe Strecke fahren. Ohne Netz zählt die Berliner Uhrzeit.
 const berlin=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,+x.value]));return p.year*1e4+p.month*100+p.day};
 // Reel-Studio: /?reel zeigt heute, /?reel=gestern den Vortag
-const QS=new URLSearchParams(location.search),REEL=QS.get('reel'),STADT=QS.has('stadt'); // /?stadt öffnet die offene Karte (stadt.js)
+const QS=new URLSearchParams(location.search),REEL=QS.get('reel'),STADT=QS.has('offen')||QS.has('stadt'); // /?offen oder /?offen=ski öffnet die offenen Karten (offen.js)
 // Testfahrt: /?karte=baustelle fährt eine Beispielstrecke der Karte. Zählt nicht, meldet nichts, speichert nichts
 const nameOf=k=>MAPS[k].name.toLowerCase().replace('ü','ue'),TEST=Object.keys(MAPS).find(k=>nameOf(k)===QS.get('karte')?.toLowerCase())||null;
 const testDay=()=>{for(let d=20291201;;d++)if(mapOf(d)===TEST)return d};
@@ -208,12 +208,12 @@ const fwd=(s,o)=>{const h=at(ch,s);return o.set(Math.sin(h),0,Math.cos(h))};
 function burst(pos,n,cols,sp,dir,sz=.28){for(let i=0;i<n;i++)bits.add(pos.clone().add(new T.Vector3(rnd(.7),Math.random()*1.2,rnd(.7))),dir.clone().multiplyScalar(.3+Math.random()*.7).add(new T.Vector3(rnd(sp),Math.random()*sp*1.1,rnd(sp))),1.1+Math.random(),sz*(.5+Math.random()),sz*.7,9,cols[i%cols.length])}
 
 /* ---------- Ton ---------- */
-let AC,hiss,roll,mute=false;try{mute=localStorage.getItem('feierabend:mute')==='1'}catch(e){}
+let AC,hiss,roll,wind,mute=false;try{mute=localStorage.getItem('feierabend:mute')==='1'}catch(e){}
 function audio(){if(AC){AC.resume();return}try{AC=new (window.AudioContext||window.webkitAudioContext)();const b=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;AC.nb=b;AC.out=AC.createGain();AC.out.gain.value=mute?0:.8;AC.out.connect(AC.destination);
-  const loop=(type,f,q)=>{const s=AC.createBufferSource(),fl=AC.createBiquadFilter(),g=AC.createGain();s.buffer=b;s.loop=true;fl.type=type;fl.frequency.value=f;fl.Q.value=q;g.gain.value=0;s.connect(fl).connect(g).connect(AC.out);s.start();return{g:g.gain,f:fl.frequency}};hiss=loop('bandpass',3200,.6);roll=loop('lowpass',180,1)}catch(e){AC=null}}
+  const loop=(type,f,q)=>{const s=AC.createBufferSource(),fl=AC.createBiquadFilter(),g=AC.createGain();s.buffer=b;s.loop=true;fl.type=type;fl.frequency.value=f;fl.Q.value=q;g.gain.value=0;s.connect(fl).connect(g).connect(AC.out);s.start();return{g:g.gain,f:fl.frequency}};hiss=loop('bandpass',3200,.6);roll=loop('lowpass',180,1);wind=loop('bandpass',500,.7)}catch(e){AC=null}}
 function noise(f,t,v,type='lowpass'){if(!AC)return;const s=AC.createBufferSource(),fl=AC.createBiquadFilter(),g=AC.createGain(),n=AC.currentTime;s.buffer=AC.nb;fl.type=type;fl.frequency.value=f;g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+t);s.connect(fl).connect(g).connect(AC.out);s.start(n,Math.random());s.stop(n+t)}
 function tone(f,t,v,to=f,type='triangle',wait=0){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain(),n=AC.currentTime+wait;o.type=type;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(to,n+t);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+t);o.connect(g).connect(AC.out);o.start(n);o.stop(n+t)}
-const mix=(v,fire,air)=>{if(!AC)return;const n=AC.currentTime;hiss.g.setTargetAtTime(fire?.34:0,n,.03);roll.g.setTargetAtTime(air?0:v/46*.7,n,.05);roll.f.setTargetAtTime(90+v*9,n,.05)};
+const mix=(v,fire,air,w=0)=>{if(!AC)return;const n=AC.currentTime;hiss.g.setTargetAtTime(fire?.34:0,n,.03);roll.g.setTargetAtTime(air?0:v/46*.7,n,.05);roll.f.setTargetAtTime(90+v*9,n,.05);wind.g.setTargetAtTime(w*w*.5,n,.08);wind.f.setTargetAtTime(350+w*1100,n,.08)};
 
 /* ---------- Spielzustand ---------- */
 let mode='menu',p=newRun(),botI=0,shake=0,slow=1,crash=null,fin=null,film=null,last=null,endAt=0,camY=0,camX=0,camS=0,spin=0,time=0;
@@ -383,7 +383,7 @@ function drawNews(){const e=$('news');e.hidden=!news.length;if(!news.length)retu
 $('newsgo').onclick=e=>{e.currentTarget.blur();for(const x of news)look[x.k]=x.i;cat=Math.max(0,CATS.findIndex(c=>c[1]===news[0]?.k));news=[];keepLook();post();toPanel('look')};
 $('nick').value=look.name;$('nick').oninput=e=>{look.name=e.target.value.trim().slice(0,14);keepLook()};
 let turn=0;const panel=n=>{for(const i of['main','look','board','sync'])$(i).hidden=i!==n;$('head').hidden=n!=='main';tryOn=null;turn=0;drawLook();drawStreak();if(n==='sync')drawSync();if(n==='board'){board.tab=DAY;drawBoard();refresh()}};
-$('open').onclick=()=>panel('look');$('ok').onclick=()=>{tryOn=null;panel('main');post()};$('toBoard').onclick=()=>panel('board');$('toStadt').onclick=()=>{location.href='/?stadt'};$('bback').onclick=()=>panel('main');$('toSync').onclick=()=>panel('sync');$('sback').onclick=()=>panel('main');
+$('open').onclick=()=>panel('look');$('ok').onclick=()=>{tryOn=null;panel('main');post()};$('toBoard').onclick=()=>panel('board');$('toStadt').onclick=()=>{location.href='/?offen'};$('bback').onclick=()=>panel('main');$('toSync').onclick=()=>panel('sync');$('sback').onclick=()=>panel('main');
 $('tday').onclick=()=>{board.tab=DAY;drawBoard()};$('yday').onclick=()=>{board.tab=YDAY;drawBoard();loadY()};
 $('toMenu').onclick=e=>{e.currentTarget.blur();toPanel('look')};$('endBoard').onclick=e=>{e.currentTarget.blur();toPanel('board')};
 $('nick2').oninput=e=>{look.name=e.target.value.trim().slice(0,14);keepLook()};$('signgo').onclick=()=>{if(!look.name){$('nick2').focus();return}$('nick').value=look.name;$('sign').hidden=true;post();drawBoard()};
@@ -457,6 +457,6 @@ $('map').textContent=MAP.def.name;$('claim').textContent=TEST?'Testfahrt. Die Ze
 $('day').textContent=`${DAY%100}.${(DAY/100|0)%100}., Zeit vom Bot: ${fmt(bot.t)} s. Morgen: ${MAPS[mapOf(after(DAY))].name}`+(first?.tries>9?`. Heute ${first.tries.toLocaleString('de')} Versuche, ${first.home} im Ziel`:'');
 drawLook();drawStreak();$('start').textContent='Ausstempeln';$('start').disabled=false;
 if(location.hostname==='localhost')window.feierabend={get p(){return p},get mode(){return mode},get prog(){return prog},get look(){return look},board,inp,pref,tick,start,bot,enc,DAY,wear,setTurn:v=>{turn=v},resetLook,home,get crash(){return crash},get fin(){return fin},cam,scene,rend};
-if(STADT){send();(await import('./stadt.js')).stadt({K,T,scene,cam,rend,sky,hemi,sun,me,blob,gOwn,foam,bits,FOAM,look,coarse,calm,fmt,read,write,pref,JOY,soft,MAP,snd:{audio,noise,tone,mix,get on(){return AC&&!mute}},setTime:v=>{time=v},pose})}
+if(STADT){send();await (await import('./offen.js')).offen({K,T,scene,cam,rend,sky,hemi,sun,me,blob,gOwn,foam,bits,FOAM,look,coarse,calm,fmt,read,write,pref,JOY,soft,MAP,snd:{audio,noise,tone,mix,get on(){return AC&&!mute}},setTime:v=>{time=v},pose},QS.has('stadt')?'stadt':QS.get('offen')||read('feierabend:karte','flughafen'))}
 else if(REEL===null){send();requestAnimationFrame(t=>{prev=t;frame(t)})}
 else (await import('./reel.js')).studio({home,topAt,NEXT,T,scene,cam,rend,solid,sky,hemi,sun,fogC,rgb,me,blob,gBot,gOwn,panes,canM,foam,bits,makeRacer,pose,sample,fwd,P,FOAM,INTERN,lookOf,bot,first,DAY,REEL,TRACK,api,fmt,asDay,setTime:v=>{time=v}});
