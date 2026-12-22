@@ -6,3 +6,7 @@ main{max-width:720px;margin:0 auto;padding:24px 18px 60px}h1,h2{font-family:"Bar
 mark{background:#ffc93c;padding:0 4px}.warn{background:#ffc93c;padding:12px 14px;border-radius:8px;font-weight:700}
 button,input{font:700 16px Barlow,system-ui,sans-serif;min-height:44px;border-radius:8px;padding:6px 12px;border:2px solid #d9c6a5;background:#fff;color:inherit}button{background:#2a1c2b;color:#fff;border:0;cursor:pointer}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid #e6d5b8;vertical-align:middle;white-space:nowrap}td button{min-height:40px;margin-right:6px;background:#f1dfc0;color:#2a1c2b}
+
+form label{display:block;font-weight:700;margin:14px 0 4px}form input,textarea{width:100%;font-size:17px;font-weight:500}textarea{font-family:Barlow,system-ui,sans-serif;border:2px solid #d9c6a5;border-radius:8px;padding:10px 12px;background:#fff;color:inherit;line-height:1.45;resize:vertical;display:block}input:focus,textarea:focus{outline:3px solid #e02b20;outline-offset:1px}form button{background:#e02b20;min-height:52px;padding:8px 24px;font-size:18px}button:disabled{opacity:.55}
+.klein{font-size:15px;margin-top:12px}.weg{position:absolute;left:-9999px}.gut,.bad{font-weight:700;margin-top:12px}.bad{color:#8f1510}
+.post{background:#fff;border-radius:8px;padding:12px 14px;margin:0 0 12px}.post p{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 10px}.post button{min-height:40px;background:#f1dfc0;color:#2a1c2b}

@@ -9,7 +9,8 @@
   // Bremse gegen Spam: pro Spieler und pro Anschluss, jeweils je Minute
   "ratelimits": [
     { "name": "PLAY", "namespace_id": "4101", "simple": { "limit": 40, "period": 60 } },
-    { "name": "NEW", "namespace_id": "4102", "simple": { "limit": 60, "period": 60 } }
+    { "name": "NEW", "namespace_id": "4102", "simple": { "limit": 60, "period": 60 } },
+    { "name": "POST", "namespace_id": "4103", "simple": { "limit": 4, "period": 60 } }
   ],
   "triggers": { "crons": ["17 3 * * *"] },
   "observability": { "enabled": true }

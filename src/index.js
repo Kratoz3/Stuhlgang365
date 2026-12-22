@@ -13,6 +13,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS players(id TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL DEFAULT '', look TEXT NOT NULL DEFAULT '[]', days TEXT NOT NULL DEFAULT '[]', best INTEGER NOT NULL DEFAULT 0, boss INTEGER NOT NULL DEFAULT 0, bot INTEGER NOT NULL DEFAULT 0, ways INTEGER NOT NULL DEFAULT 0, wday INTEGER NOT NULL DEFAULT 0, wlist TEXT NOT NULL DEFAULT '', lasthash TEXT NOT NULL DEFAULT '', seen INTEGER NOT NULL, banned INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS runs(day INTEGER NOT NULL, player TEXT NOT NULL, t REAL NOT NULL, log TEXT NOT NULL, hidden INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, PRIMARY KEY(day, player))`,
   `CREATE INDEX IF NOT EXISTS runs_rank ON runs(day, hidden, t)`,
+  `CREATE TABLE IF NOT EXISTS post(id TEXT PRIMARY KEY, at INTEGER NOT NULL, name TEXT NOT NULL DEFAULT '', mail TEXT NOT NULL, text TEXT NOT NULL, sent INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS stats(day INTEGER PRIMARY KEY, tries INTEGER NOT NULL DEFAULT 0, home INTEGER NOT NULL DEFAULT 0)`,
 ];
 const setup = env => ready ||= env.DB.batch(SCHEMA.map(q => env.DB.prepare(q))).catch(e => { ready = null; throw e; });
@@ -91,16 +92,30 @@ async function rank(env, day, id) {
   return {rank: n.n + 1, mine: r.t};
 }
 
+/* ---------- Kontaktformular: landet in der Verwaltung und, sobald MAIL eingerichtet ist, auch im Postfach ---------- */
+const line = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, n);
+async function contact(env, b) {
+  const m = {id: random(12), at: Date.now(), name: line(b.name, 80), mail: line(b.mail, 120), text: String(b.text ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim().slice(0, 3000)};
+  if (b.web) return; // unsichtbares Feld: das füllen nur Programme aus
+  if (!/^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]{2,}$/.test(m.mail) || m.text.length < 5) throw new Stop(422, 'angaben');
+  const n = await env.DB.prepare('SELECT COUNT(*) n FROM post WHERE at>?').bind(m.at - 36e5).first(); if (n.n >= 60) throw new Stop(429, 'zu viele');
+  await env.DB.prepare('INSERT INTO post(id,at,name,mail,text) VALUES(?,?,?,?,?)').bind(m.id, m.at, m.name, m.mail, m.text).run();
+  if (!env.MAIL || !env.MAIL_FROM || !env.MAIL_TO) return;
+  try { await env.MAIL.send({to: env.MAIL_TO, from: env.MAIL_FROM, replyTo: m.mail, subject: 'Kontaktformular Stuhlgang 365', text: `Von: ${m.name || 'ohne Namen'} <${m.mail}>\n\n${m.text}\n`}); await env.DB.prepare('UPDATE post SET sent=1 WHERE id=?').bind(m.id).run(); }
+  catch (e) { console.error('Weiterleitung fehlgeschlagen', e?.code || '', e?.message || e); } // die Nachricht steht trotzdem in der Verwaltung
+}
+
 /* ---------- Verwaltung: nur mit dem Schlüssel ADMIN_KEY ---------- */
 async function admin(req, env, url) {
   const key = env.ADMIN_KEY || ''; if (key.length < 12 || key.startsWith('bitte-')) throw new Stop(403, 'kein Schlüssel eingerichtet');
   if (await sha(req.headers.get('x-admin') || '') !== await sha(key)) throw new Stop(403, 'falscher Schlüssel');
   if (req.method === 'GET') { const day = +url.searchParams.get('day') || now(env).day;
     const r = await env.DB.prepare('SELECT r.player id, r.t, r.hidden, p.name, p.banned FROM runs r JOIN players p ON p.id=r.player WHERE r.day=? ORDER BY r.t LIMIT 200').bind(day).all();
-    const s = await env.DB.prepare('SELECT * FROM stats ORDER BY day DESC LIMIT 14').all(); return json({day, runs: r.results, stats: s.results}); }
+    const s = await env.DB.prepare('SELECT * FROM stats ORDER BY day DESC LIMIT 14').all(); 
+    const m = await env.DB.prepare('SELECT * FROM post ORDER BY at DESC LIMIT 100').all(); return json({day, runs: r.results, stats: s.results, post: m.results}); }
   const {id, day, was} = await body(req), q = {
     verstecken: ['UPDATE runs SET hidden=1 WHERE player=?1 AND day=?2', id, day], zeigen: ['UPDATE runs SET hidden=0 WHERE player=?1 AND day=?2', id, day],
-    name: ["UPDATE players SET name='' WHERE id=?1", id], sperren: ['UPDATE players SET banned=1 WHERE id=?1', id], entsperren: ['UPDATE players SET banned=0 WHERE id=?1', id]}[was];
+    name: ["UPDATE players SET name='' WHERE id=?1", id], sperren: ['UPDATE players SET banned=1 WHERE id=?1', id], entsperren: ['UPDATE players SET banned=0 WHERE id=?1', id], erledigt: ['DELETE FROM post WHERE id=?1', id]}[was];
   if (!q) throw new Stop(400, 'unbekannt');
   await env.DB.prepare(q[0]).bind(...q.slice(1)).run(); if (was === 'sperren') await env.DB.prepare('UPDATE runs SET hidden=1 WHERE player=?').bind(id).run();
   tops.clear(); return json({ok: true});
@@ -122,6 +137,7 @@ async function api(req, env) {
   if (path === 'GET /log') { const today = now(env).day, day = +url.searchParams.get('day') === before(today) ? before(today) : today; // heute oder, fürs Reel, gestern
     const r = await env.DB.prepare('SELECT log,t FROM runs WHERE day=? AND player=? AND hidden=0').bind(day, url.searchParams.get('id') || '').first(); if (!r?.log) throw new Stop(404, 'weg'); return json(r); }
   if (path === 'POST /tries') { await calm(env, 'NEW', 'tries' + ip); const b = await body(req); await bump(env, now(env).day, count(b.n), 0).run(); return json({ok: true}); }
+  if (path === 'POST /kontakt') { await calm(env, 'POST', ip); await contact(env, await body(req)); return json({ok: true}); }
   if (path === 'POST /player') { await calm(env, 'NEW', ip); const b = await body(req), code = random(16), id = random(10), look = JSON.stringify(cleanLook(b.look, {max: 0, boss: 0, bot: 0, ways: 0})), name = cleanName(b.name);
     await env.DB.prepare('INSERT INTO players(id,code,name,look,seen) VALUES(?,?,?,?,?)').bind(id, await sha(code), name, look, now(env).day).run(); return json({code: code.match(/.{4}/g).join('-'), id, name}); }
   const p = await who(req, env); if (!p) throw new Stop(401, 'code'); await calm(env, 'PLAY', p.id);
@@ -138,9 +154,9 @@ export default {
     try { return await api(req, env); }
     catch (e) { if (e instanceof Stop) return json({why: e.why}, e.status); console.error(e?.stack || e); return json({why: 'fehler'}, 500); }
   },
-  // Nachts aufräumen: Protokolle nach 14 Tagen, Zeiten und verwaiste Spieler nach gut einem Jahr
+  // Nachts aufräumen: Protokolle nach 14 Tagen, Nachrichten nach 180 Tagen, Zeiten und verwaiste Spieler nach gut einem Jahr
   async scheduled(_, env) {
     await setup(env); const back = n => { let d = now(env).day; while (n-- > 0) d = before(d); return d; };
-    await env.DB.batch([env.DB.prepare("UPDATE runs SET log='' WHERE day<? AND log<>''").bind(back(14)), env.DB.prepare('DELETE FROM runs WHERE day<?').bind(back(400)), env.DB.prepare('DELETE FROM players WHERE seen<?').bind(back(400))]);
+    await env.DB.batch([env.DB.prepare("UPDATE runs SET log='' WHERE day<? AND log<>''").bind(back(14)), env.DB.prepare('DELETE FROM runs WHERE day<?').bind(back(400)), env.DB.prepare('DELETE FROM players WHERE seen<?').bind(back(400)), env.DB.prepare('DELETE FROM post WHERE at<?').bind(Date.now() - 180 * 864e5)]);
   },
 };

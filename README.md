@@ -10,7 +10,7 @@ Bürostuhl-Rennen mit täglicher Strecke, Bestenliste, Geistern, Serien und Kost
 - `public/welt.js`: baut die Karte des Tages als 3D-Bild, `public/zuhause.js`: das Couch-Finale, `public/puppe.js`: Ragdoll
 - `public/items.js`: Kostüme und wodurch man sie freischaltet
 - `public/tracks.js`: vorberechnete Streckenauswahl bis Ende 2029
-- `public/impressum.html`, `public/datenschutz.html`: Entwürfe, gelbe Stellen ausfüllen
+- `public/impressum.html`, `public/datenschutz.html`: Pflichtseiten, das Kontaktformular steht im Impressum (`public/kontakt.js`)
 - `public/verwaltung.html`: Läufe verstecken, Namen löschen, Spieler sperren (mit `ADMIN_KEY`)
 - `public/reel.js`: Reel-Studio, macht aus den besten fünf Läufen ein Hochkant-Video. Öffnen unter `/?reel` oder `/?reel=gestern`
 - Testfahrt ohne Wertung: `/?karte=buero`, `/?karte=baustelle`, `/?karte=supermarkt`
@@ -21,6 +21,13 @@ Bürostuhl-Rennen mit täglicher Strecke, Bestenliste, Geistern, Serien und Kost
 1. Bei Cloudflare unter Workers dieses GitHub-Repository verbinden. Datenbank und Tabellen entstehen von selbst.
 2. Beim Worker unter Einstellungen ein Geheimnis `ADMIN_KEY` mit mindestens 12 Zeichen anlegen. Ohne diesen Schlüssel bleibt die Verwaltung gesperrt.
 3. Danach wird bei jeder Änderung im Hauptzweig automatisch neu veröffentlicht.
+
+## Kontaktformular per E-Mail
+
+Nachrichten stehen immer in der Verwaltung. Damit sie zusätzlich ins Postfach gehen, braucht Cloudflare eine eigene Domain als Absender. Dann in Cloudflare unter Email Service die Domain und die Zieladresse bestätigen und in `wrangler.jsonc` ergänzen:
+
+    "send_email": [{ "name": "MAIL" }],
+    "vars": { "MAIL_FROM": "kontakt@DEINE-DOMAIN", "MAIL_TO": "ZIELADRESSE" }
 
 ## Am eigenen Rechner testen
 

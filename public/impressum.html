@@ -1,11 +1,21 @@
-<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Impressum</title><link rel="stylesheet" href="seite.css"></head><body><main>
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Impressum und Kontakt, Stuhlgang 365</title><link rel="stylesheet" href="seite.css"></head><body><main>
 <a href="/">Zurück zum Spiel</a>
 <h1>Impressum</h1>
-<p class="warn">Entwurf: Die gelben Stellen müssen vor dem Start ausgefüllt werden. Danach diesen Kasten löschen.</p>
 <h2>Angaben gemäß § 5 DDG</h2>
-<p><mark>Vorname Nachname</mark><br><mark>Straße und Hausnummer</mark><br><mark>PLZ und Ort</mark></p>
+<p>Lennart Heymann<br>Hans-Beimler-Straße 4<br>14554 Seddiner See</p>
 <h2>Kontakt</h2>
-<p>E-Mail: <mark>deine@adresse.de</mark><br>Zweiter schneller Kontaktweg: <mark>zum Beispiel Telefon</mark></p>
+<p>E-Mail: <a href="mailto:enellix@icloud.com">enellix@icloud.com</a><br>Oder direkt über das <a href="#kontakt">Kontaktformular</a> auf dieser Seite.</p>
 <h2>Verantwortlich für den Inhalt</h2>
-<p><mark>Vorname Nachname, Anschrift wie oben</mark></p>
-</main></body></html>
+<p>Lennart Heymann, Anschrift wie oben</p>
+<h2 id="kontakt">Kontaktformular</h2>
+<form id="form">
+<label for="name">Name (freiwillig)</label><input id="name" maxlength="80" autocomplete="name">
+<label for="mail">Deine E-Mail-Adresse für die Antwort</label><input id="mail" type="email" required maxlength="120" autocomplete="email">
+<label for="text">Nachricht</label><textarea id="text" required minlength="5" maxlength="3000" rows="7"></textarea>
+<div class="weg" aria-hidden="true"><label for="web">Bitte leer lassen</label><input id="web" tabindex="-1" autocomplete="off"></div>
+<p class="klein">Wir nutzen deine Angaben nur, um dir zu antworten. Mehr dazu steht im <a href="/datenschutz">Datenschutz</a>.</p>
+<button id="los">Nachricht senden</button>
+<p id="msg" aria-live="polite"></p>
+</form>
+<noscript><p>Für das Formular muss JavaScript an sein. Schreib sonst einfach eine E-Mail.</p></noscript>
+</main><script src="kontakt.js"></script></body></html>
