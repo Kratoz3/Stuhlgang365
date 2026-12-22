@@ -10,6 +10,7 @@ Bürostuhl-Rennen mit täglicher Strecke, Bestenliste, Geistern, Serien und Kost
 - `public/tracks.js`: vorberechnete Streckenauswahl bis Ende 2029
 - `public/impressum.html`, `public/datenschutz.html`: Entwürfe, gelbe Stellen ausfüllen
 - `public/verwaltung.html`: Läufe verstecken, Namen löschen, Spieler sperren (mit `ADMIN_KEY`)
+- `public/reel.js`: Reel-Studio, macht aus den besten fünf Läufen ein Hochkant-Video. Öffnen unter `/?reel` oder `/?reel=gestern`
 - `src/index.js`: der Server, `src/namen.js`: Namensfilter
 
 ## Veröffentlichen

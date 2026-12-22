@@ -118,7 +118,8 @@ async function api(req, env) {
   if (url.pathname.startsWith('/api/admin')) { await calm(env, 'NEW', 'admin' + ip); return admin(req, env, url); }
   if (path === 'GET /day') { const n = now(env), p = await who(req, env); return json({left: n.left, ...await top(env, n.day), me: p ? me(p) : null, ...(p ? await rank(env, n.day, p.id) : {})}); }
   if (path === 'GET /yesterday') { return json(await top(env, before(now(env).day))); }
-  if (path === 'GET /log') { const r = await env.DB.prepare('SELECT log,t FROM runs WHERE day=? AND player=? AND hidden=0').bind(now(env).day, url.searchParams.get('id') || '').first(); if (!r?.log) throw new Stop(404, 'weg'); return json(r); }
+  if (path === 'GET /log') { const today = now(env).day, day = +url.searchParams.get('day') === before(today) ? before(today) : today; // heute oder, fürs Reel, gestern
+    const r = await env.DB.prepare('SELECT log,t FROM runs WHERE day=? AND player=? AND hidden=0').bind(day, url.searchParams.get('id') || '').first(); if (!r?.log) throw new Stop(404, 'weg'); return json(r); }
   if (path === 'POST /tries') { await calm(env, 'NEW', 'tries' + ip); const b = await body(req); await bump(env, now(env).day, count(b.n), 0).run(); return json({ok: true}); }
   if (path === 'POST /player') { await calm(env, 'NEW', ip); const b = await body(req), code = random(16), id = random(10), look = JSON.stringify(cleanLook(b.look, {max: 0, boss: 0, bot: 0, ways: 0})), name = cleanName(b.name);
     await env.DB.prepare('INSERT INTO players(id,code,name,look,seen) VALUES(?,?,?,?,?)').bind(id, await sha(code), name, look, now(env).day).run(); return json({code: code.match(/.{4}/g).join('-'), id, name}); }

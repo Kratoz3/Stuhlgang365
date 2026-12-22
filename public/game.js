@@ -18,14 +18,16 @@ async function api(path,{method='GET',body,ms=9000}={}){const a=new AbortControl
     if(!q.ok)throw Object.assign(new Error(o.why||q.status),{status:q.status,why:o.why});return o}finally{clearTimeout(t)}}
 // Der Tag kommt vom Server, damit alle dieselbe Strecke fahren. Ohne Netz zählt die Berliner Uhrzeit.
 const berlin=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,+x.value]));return p.year*1e4+p.month*100+p.day};
-const [first]=await Promise.all([api('/day',{ms:5000}).catch(()=>null),Promise.race([Promise.all(['800 40px "Barlow Condensed"','700 16px Barlow'].map(f=>document.fonts.load(f))).catch(()=>{}),new Promise(r=>setTimeout(r,2500))])]);
+// Reel-Studio: /?reel zeigt heute, /?reel=gestern den Vortag
+const REEL=new URLSearchParams(location.search).get('reel');
+const [first]=await Promise.all([api(REEL==='gestern'?'/yesterday':'/day',{ms:5000}).catch(()=>null),Promise.race([Promise.all(['800 40px "Barlow Condensed"','700 16px Barlow'].map(f=>document.fonts.load(f))).catch(()=>{}),new Promise(r=>setTimeout(r,2500))])]);
 const DAY=first?.day||berlin(),ENDS=first?Date.now()+first.left*1000:0,over=()=>ENDS?Date.now()>ENDS+1500:berlin()!==DAY;
 const TRACK=courseOf(DAY),bot=botRun(DAY,TRACK);setCourse(TRACK.c);
 
 /* ---------- Speicher nur in diesem Browser ---------- */
 const KEY='feierabend:3:'+DAY;let save={tries:0,best:null,rec:null,splits:null,ways:[],up:null};
 try{save=Object.assign(save,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
-try{for(const k of Object.keys(localStorage)){const m=/^feierabend:\d:(\d{8})$/.exec(k);if(m&&k!==KEY)localStorage.removeItem(k)}}catch(e){}
+try{for(const k of Object.keys(localStorage)){const m=/^feierabend:\d:(\d{8})$/.exec(k);if(m&&k!==KEY&&REEL===null)localStorage.removeItem(k)}}catch(e){}
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
 
 const FOAM=[['#ffffff'],['#fff6e0','#c99a6a','#8a5532'],['#d9772e','#e0a83a','#7f9a45','#b5502a'],['#dd2a1e','#c41f16'],['#ff5fa2','#ffd23f','#4fc3f7','#7ed957','#b388ff','#ffffff'],['#e8352a','#f58a2e','#ffd93b','#5cc26a','#4a9be0','#7a5fd0','#d966b0']];
@@ -41,7 +43,7 @@ const keepProg=()=>{try{localStorage.setItem('feierabend:prog',JSON.stringify(pr
 const owned=(k,i)=>owns(prog,k,i),YDAY=before(DAY);
 // Der Server hat das letzte Wort über den Fortschritt
 const adopt=m=>{if(!m)return;prog={days:m.days,max:m.max,boss:m.boss,bot:m.bot,ways:m.ways};keepProg()};
-if(first?.me)adopt(first.me);else if(first&&CODE){CODE=null;write('feierabend:code',null)}
+if(first?.me)adopt(first.me);else if(first&&CODE&&REEL===null){CODE=null;write('feierabend:code',null)}
 const ITEMS=Object.entries(LOCK).flatMap(([k,v])=>Object.entries(v).map(([i,l])=>({k,i:+i,name:OPT[k][i],...l})));
 let news=[];function earn(o){const had=ITEMS.filter(x=>owned(x.k,x.i));merge({...o,days:[...prog.days,DAY]});news.push(...ITEMS.filter(x=>owned(x.k,x.i)&&!had.includes(x)));keepProg()}
 let rival=null;const PLAIN=Object.fromEntries(LK.map(k=>[k,0])),INTERN={...PLAIN,extra:2,shirt:1,face:0};
@@ -442,7 +444,7 @@ addEventListener('pointermove',e=>{if(mode==='menu'&&e.pointerId===inp.tid){turn
   else{const R=JOY[pref.feel],d=e.clientX-inp.ax;if(Math.abs(d)>R)inp.ax=e.clientX-Math.sign(d)*R;inp.raw=clamp(d/R,-1,1);inp.drag=soft(inp.raw)}stick()});
 for(const t of['pointerup','pointercancel'])addEventListener(t,e=>{if(e.pointerId===inp.tid)inp.tid=null;if(e.pointerId===inp.fid){inp.ff=false;inp.fid=null}if(e.pointerId===inp.id){inp.id=null;inp.drag=inp.raw=0;press(0);stick()}});
 addEventListener('contextmenu',e=>e.preventDefault());
-document.addEventListener('touchmove',e=>{if(!e.target.closest?.('#list,#tiles,#cats'))e.preventDefault()},{passive:false});
+document.addEventListener('touchmove',e=>{if(!e.target.closest?.('#list,#tiles,#cats,#reel'))e.preventDefault()},{passive:false});
 /* Look: jeder Knopf schaltet eine Stufe weiter */
 const CATS=[['Haare','cut','hair'],['Gesicht','face','skin'],['Kopf','extra'],['Outfit','fit','shirt'],['Sitz','seat','chair'],['Antrieb','fuel']];
 let cat=0,tryOn=null;const need=l=>l.d?l.d+' Tage in Folge mitfahren':FEAT[l.a];
@@ -539,4 +541,5 @@ $('keys').innerHTML=(coarse?[]:[['← → oder A, D','Lenken'],['Leertaste halte
 $('day').textContent=`Strecke vom ${DAY%100}.${(DAY/100|0)%100}. Bot-Zeit: ${fmt(bot.t)} s`+(first?.tries>9?`. Heute ${first.tries.toLocaleString('de')} Versuche, ${first.home} im Ziel`:'');
 drawLook();drawStreak();$('start').textContent='Ausstempeln';$('start').disabled=false;
 if(location.hostname==='localhost')window.feierabend={get p(){return p},get mode(){return mode},get prog(){return prog},get look(){return look},board,inp,pref,tick,start,bot,enc,DAY,wear,setTurn:v=>{turn=v}};
-send();requestAnimationFrame(t=>{prev=t;frame(t)});
+if(REEL===null){send();requestAnimationFrame(t=>{prev=t;frame(t)})}
+else (await import('./reel.js')).studio({T,scene,cam,rend,solid,sky,hemi,sun,fogC,rgb,me,blob,gBot,gOwn,panes,canM,foam,bits,makeRacer,pose,sample,fwd,P,FOAM,INTERN,lookOf,bot,first,DAY,REEL,TRACK,api,fmt,asDay,setTime:v=>{time=v}});
