@@ -17,7 +17,6 @@
     }
   },
   "devDependencies": {
-    "type": "module",
     "wrangler": "^4.177.0"
   }
 }
