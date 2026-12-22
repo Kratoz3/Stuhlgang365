@@ -8,7 +8,7 @@ const read=(k,d)=>{try{return localStorage.getItem(k)??d}catch(e){return d}},wri
 export async function studio(k){
   const {T,scene,cam,rend,fmt,first,DAY}=k,$=i=>document.getElementById(i);
   /* ---------- Oberfläche ---------- */
-  for(const i of['menu','hud','end','film','how','pause','sound'])$(i)?.remove();
+  for(const i of['menu','hud','end','film','how','pause','sound','oben'])$(i)?.remove();
   const css=document.createElement('style');css.textContent=`html,body{height:auto;overflow:auto;touch-action:auto;user-select:auto;-webkit-user-select:auto;background:${PAPER}}#view{display:none}
 #reel{display:grid;grid-template-columns:minmax(0,auto) minmax(0,440px);gap:32px;justify-content:center;align-items:start;padding:24px 18px 60px}#reel canvas{position:static;width:min(100%,calc(88vh*9/16));height:auto;aspect-ratio:9/16;border-radius:14px;background:${INK};justify-self:center}
 #reel h1{margin:0 0 6px;font-size:44px;line-height:1}#reel p{margin:0 0 12px;line-height:1.45}#reel label{display:block;font-weight:700;margin:14px 0 4px}#reel input[type=text]{width:100%;height:48px;font:700 17px Barlow,system-ui,sans-serif;border:2px solid #d9c6a5;border-radius:8px;padding:0 12px;background:#fff;color:${INK}}

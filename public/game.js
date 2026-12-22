@@ -218,7 +218,7 @@ const mix=(v,fire,air,w=0)=>{if(!AC)return;const n=AC.currentTime;hiss.g.setTarg
 /* ---------- Spielzustand ---------- */
 let mode='menu',p=newRun(),botI=0,shake=0,slow=1,crash=null,fin=null,film=null,last=null,endAt=0,camY=0,camX=0,camS=0,spin=0,time=0;
 const inp={dir:0,d0:0,tx:null,ct:0,sp:0,cx:0,raw:0,tk:false,l:false,r:false,f:false,ff:false,drag:0,id:null,ax:0};
-const show=(...ids)=>{for(const i of['hud','menu','end','film','how'])$(i).hidden=!ids.includes(i);$('hud').classList.remove('how','home')};
+const show=(...ids)=>{for(const i of['hud','menu','end','film','how'])$(i).hidden=!ids.includes(i);$('hud').classList.remove('how','home');$('oben').hidden=!(ids.includes('hud')||ids.includes('end'))||ids.includes('how')};
 function resetLook(){if(crash)crash.end();if(fin)home.end(fin);home.reset();crash=fin=null;me.g.visible=blob.visible=true;me.piv.rotation.set(0,0,0);panes.forEach(g=>g.visible=true);canM.forEach(c=>c.visible=true);slow=1}
 let fresh0=false;function start(){if(paused)return;news=[];if(over()&&!fresh0){fresh0=true;location.reload();return}if(coarse&&!how){showHow();return}audio();p=newRun();resetLook();mode='run';shake=0;camY=p.y;camX=0;save.tries++;tries++;store();show('hud');inp.drag=inp.raw=0;inp.tx=null;press(0);inp.ff=inp.tk=false;$('split').textContent='';$('tricktext').className='num';gOwn.tag(look.name?look.name+' (Bestlauf)':'Dein Bestlauf');gBot.tag(rival?rival.name:'Praktikant (Bot)');gBot.dress(rival?rival.look:INTERN);gOwn.dress(look);gBot.g.visible=true;gOwn.g.visible=!!save.rec;$('way').querySelector('.own').hidden=!save.rec;room();tone(520,.12,.25);tone(780,.2,.25,780,'triangle',.12)}
 let roomT;function room(n){const e=$('room');e.textContent=n||ROOMS[p.room].name;e.classList.add('on');clearTimeout(roomT);roomT=setTimeout(()=>e.classList.remove('on'),1100)}
@@ -341,7 +341,7 @@ addEventListener('keydown',e=>{const k=e.code;if(e.target.tagName==='INPUT'){if(
   if(k==='ArrowLeft'||k==='KeyA')inp.l=true;else if(k==='ArrowRight'||k==='KeyD')inp.r=true;
   else if(k==='Space'||k==='ArrowUp'||k==='KeyW'||k==='Enter'){if(skip())return;if(mode==='menu'&&!$('start').disabled&&!$('main').hidden&&!['open','toBoard','howto','toSync'].includes(e.target.id)||ready()){if(e.target.id==='replay')return;e.preventDefault();start()}else if(mode==='film')endFilm();if(k!=='Enter')inp.f=true}
   else if(k==='ArrowDown'||k==='KeyS'||k==='ShiftLeft'||k==='ShiftRight')inp.tk=true;
-  else if(k==='KeyR'&&['run','crash','done','rest'].includes(mode))start()});
+  else if(k==='KeyR'&&['run','crash','done','rest'].includes(mode))start();else if(k==='Escape'&&['run','crash','done','rest'].includes(mode))heim()});
 addEventListener('keyup',e=>{const k=e.code;if(k==='ArrowLeft'||k==='KeyA')inp.l=false;else if(k==='ArrowRight'||k==='KeyD')inp.r=false;else if(k==='Space'||k==='ArrowUp'||k==='KeyW'){inp.f=false;if(e.target.tagName==='BUTTON'&&mode!=='menu')e.preventDefault()}});
 addEventListener('blur',()=>{inp.l=inp.r=inp.f=inp.ff=false;inp.drag=0;inp.id=null;press(0)});
 const fb=$('fire'),tb=$('trick'),S=$('stick');
@@ -425,6 +425,10 @@ let lift=0;function raise(on){const port=innerHeight>innerWidth;lift=lerp(lift,p
 let paused=false;function pause(on){paused=on;$('pause').hidden=!on;if(on){inp.l=inp.r=inp.f=inp.ff=false;inp.drag=inp.raw=0;inp.id=inp.fid=null;press(0);stick()}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(mode==='run')pause(true);mix(0,false,true);AC?.suspend?.()}else AC?.resume?.()});
 $('goon').onclick=e=>{e.currentTarget.blur();audio();prev=performance.now();pause(false)};$('redo').onclick=e=>{e.currentTarget.blur();pause(false);start()};
+// Neustart und Menü oben rechts. Reagiert auf das Loslassen statt auf „click“: den schickt das iPhone nicht, solange ein anderer Finger auf dem Bildschirm liegt
+function tipp(b,f){b.addEventListener('pointerup',e=>{const r=b.getBoundingClientRect();if(e.clientX>=r.left-6&&e.clientX<=r.right+6&&e.clientY>=r.top-6&&e.clientY<=r.bottom+10){b.blur();f()}});b.addEventListener('click',e=>{if(!e.detail){b.blur();f()}})}
+function heim(){if(paused)pause(false);news=[];inp.ff=inp.f=inp.tk=false;inp.id=inp.fid=null;p=newRun();mix(0,false,true);toPanel('main')}
+tipp($('neu'),()=>{const f=inp.ff;if(paused)pause(false);start();if(mode==='run')inp.ff=f&&inp.fid!==null});tipp($('heim'),heim);$('pheim').onclick=e=>{e.currentTarget.blur();heim()};
 let acu=0,prev=performance.now();
 function frame(t){requestAnimationFrame(frame);let real=Math.min(.05,(t-prev)/1000);prev=t;if(!paused)tick(real)}
 function tick(real){
@@ -457,6 +461,6 @@ $('map').textContent=MAP.def.name;$('claim').textContent=TEST?'Testfahrt. Die Ze
 $('day').textContent=`${DAY%100}.${(DAY/100|0)%100}., Zeit vom Bot: ${fmt(bot.t)} s. Morgen: ${MAPS[mapOf(after(DAY))].name}`+(first?.tries>9?`. Heute ${first.tries.toLocaleString('de')} Versuche, ${first.home} im Ziel`:'');
 drawLook();drawStreak();$('start').textContent='Ausstempeln';$('start').disabled=false;
 if(location.hostname==='localhost')window.feierabend={get p(){return p},get mode(){return mode},get prog(){return prog},get look(){return look},board,inp,pref,tick,start,bot,enc,DAY,wear,setTurn:v=>{turn=v},resetLook,home,get crash(){return crash},get fin(){return fin},cam,scene,rend};
-if(STADT){send();await (await import('./offen.js')).offen({K,T,scene,cam,rend,sky,hemi,sun,me,blob,gOwn,foam,bits,FOAM,look,coarse,calm,fmt,read,write,pref,JOY,soft,MAP,snd:{audio,noise,tone,mix,get on(){return AC&&!mute}},setTime:v=>{time=v},pose},QS.has('stadt')?'stadt':QS.get('offen')||read('feierabend:karte','flughafen'))}
+if(STADT){send();await (await import('./offen.js')).offen({K,T,scene,cam,rend,sky,hemi,sun,me,blob,gOwn,foam,bits,FOAM,look,coarse,calm,fmt,read,write,pref,JOY,soft,MAP,tipp,snd:{audio,noise,tone,mix,get on(){return AC&&!mute}},setTime:v=>{time=v},pose},QS.has('stadt')?'stadt':QS.get('offen')||read('feierabend:karte','flughafen'))}
 else if(REEL===null){send();requestAnimationFrame(t=>{prev=t;frame(t)})}
 else (await import('./reel.js')).studio({home,topAt,NEXT,T,scene,cam,rend,solid,sky,hemi,sun,fogC,rgb,me,blob,gBot,gOwn,panes,canM,foam,bits,makeRacer,pose,sample,fwd,P,FOAM,INTERN,lookOf,bot,first,DAY,REEL,TRACK,api,fmt,asDay,setTime:v=>{time=v}});
