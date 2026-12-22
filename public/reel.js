@@ -1,5 +1,5 @@
 // Reel-Studio: fährt die besten Läufe eines Tages gleichzeitig ab und macht daraus ein Hochkant-Video.
-import {GLASS,FINISH,LEN,STAIR,CANT,SERV,C,PANES,BR,outer,hwAt,yAt,laneOf,floorAt,roomAt,deckH,resim,clamp,lerp,ease,rng} from './sim.js';
+import {GLASS,FINISH,LEN,ROOMS,C,PANES,BR,outer,hwAt,yAt,laneOf,floorAt,roomAt,deckH,resim,clamp,lerp,ease,rng} from './sim.js';
 import {OPT} from './items.js';
 const W=1080,H=1920,FPS=30,RED='#e02b20',DEEP='#8f1510',PAPER='#fff6e6',INK='#2a1c2b',SUN='#ffc93c';
 const SITZ={Klo:'auf dem Klo',Einkaufswagen:'im Einkaufswagen','Omas Sessel':'in Omas Sessel',Gymnastikball:'auf dem Gymnastikball',Badewanne:'in der Badewanne',Goldthron:'auf dem Goldthron',Gummiente:'auf der Gummiente'};
@@ -33,12 +33,14 @@ export async function studio(k){
   /* ---------- Bühne ---------- */
   let cast=[],shots=[],total=0;
   for(const x of[k.me,k.gBot,k.gOwn])scene.remove(x.g);k.blob.visible=false;
-  function dress(){for(const a of cast){scene.remove(a.r.g,a.blob);a.r.g.traverse(o=>o.geometry?.dispose())}}
+  function dress(){for(const a of cast){if(a.home){k.home.end(a.home);a.r.doll.root.traverse(o=>o.geometry?.dispose())}scene.remove(a.r.g,a.blob);a.r.g.traverse(o=>o.geometry?.dispose())}}
   function add(e,run,i,n){const r=k.makeRacer(e.look),mat=k.solid.clone();mat.transparent=true;r.g.traverse(o=>{if(o.isMesh&&o.material===k.solid)o.material=mat});scene.add(r.g);const blob=k.blob.clone();blob.material=k.blob.material.clone();blob.visible=true;scene.add(blob);return{...e,run,r,mat,blob,lane:(i-(n-1)/2)*1.25,fo:0}}
-  // Zustand eines Fahrers zur Rennzeit t; nach dem Ziel rollt er aus
+  // Zustand eines Fahrers zur Rennzeit t; nach dem Ziel rollt er aus, der Sieger (a.home) fliegt auf die Couch
   function at(a,t){const R=a.run,rec=R.rec;let s,x,y,vx=0,spin=0,flip=0,fire=0,yaw=0,vy=0;
     if(t<=R.t){[s,x,y,vx,spin,flip]=k.sample(rec,Math.max(0,t));const i=Math.min(rec.length-2,Math.max(0,t*20|0));fire=rec[i][4];vy=(rec[i+1][2]-rec[i][2])*20;x+=a.lane*(1-ease(clamp((t-1.9)/1.4,0,1)))}
-    else{const d=Math.min(t-R.t,2.6);s=Math.min(FINISH+36*d-6.9*d*d,LEN-14);x=R.x*Math.exp(-d*.8)+a.lane*ease(clamp(d/1.6,0,1))*1.5;y=yAt(s);yaw=(1-Math.exp(-d*1.6))*6.8}
+    else if(a.home){const f=a.home;k.home.step(f,t-R.t);return{s:f.s,x:f.x,y:f.y,vx:0,spin:0,flip:0,fire:0,vy:0,yaw:0,f:yAt(f.s),air:false,home:true}}
+    else{const d=t-R.t;s=FINISH+15*(1-Math.exp(-d*2.3));x=R.x*Math.exp(-d*.8)+a.lane*ease(clamp(d/1.6,0,1))*1.5;y=yAt(s);yaw=(1-Math.exp(-d*1.6))*6.8}
+    if(a.home?.r.doll.live)k.home.end(a.home);
     const f=floorAt(s,x,y);return{s,x,y,vx,spin,flip,fire,vy,yaw,f,air:y>f+.12}}
   // Wo war dieser Fahrer seitlich, als er an Stelle s vorbeikam? Damit bleibt die Kamera auf seiner Seite der Trennwände
   const pathX=(a,s)=>{const L=a.run.rec;let lo=0,hi=L.length-1;while(lo<hi){const m=lo+hi>>1;L[m][0]<s?lo=m+1:hi=m}return L[lo][1]};
@@ -49,18 +51,20 @@ export async function studio(k){
   /* ---------- Drehbuch: alle Schnitte liegen auf dem Takt (120 Schläge pro Minute) ---------- */
   // Die Kamera kreist um den Fahrer: Winkel in Grad (0 = von vorn, 180 = von hinten), Abstand, Höhe, Blickwinkel. fest = feste Kameraposition
   const K=(a,b)=>side=>u=>{const e=ease(u),w=lerp(a[0],b[0],e)*Math.PI/180,R=lerp(a[1],b[1],e);return{d:Math.cos(w)*R,x:side*Math.sin(w)*R,h:lerp(a[2],b[2],e),f:lerp(a[3],b[3],e)}};
-  const ZONES=[null,{s:0},{s:SERV+50,cam:K([172,5.4,2.1,62],[28,4.8,1.5,58])},{s:CANT+30,cam:K([75,5,1.3,60],[20,5.6,1.6,56])},{s:STAIR+6,cam:K([18,5.8,.9,58],[70,4.4,1.5,62])},{s:70,cam:K([165,5.2,2.2,64],[32,4.8,1.4,58])}];
+  const ZONES=[null,{s:0},{s:ROOMS[4].s0+50,cam:K([172,5.4,2.1,62],[28,4.8,1.5,58])},{s:ROOMS[3].s0+30,cam:K([75,5,1.3,60],[20,5.6,1.6,56])},{s:ROOMS[2].s0+6,cam:K([18,5.8,.9,58],[70,4.4,1.5,62])},{s:70,cam:K([165,5.2,2.2,64],[32,4.8,1.4,58])}];
   function script(){const main=cast.filter(a=>a.place),n=main.length;shots=[];const put=o=>{const a=o.who,m=o.t0+o.dur*.5,side=o.side||(at(a,m).x>0?-1:1);shots.push({slow:null,...o,side,make:o.cam,cam:o.cam(side)})};const w=main[0];
     put({dur:3,t0:0,who:w,cap:'hook',side:1,cam:K([-14,11,.95,60],[22,5.4,1.7,64]),all:true});
     for(let i=n-1;i>0;i--){const a=main[i],z=ZONES[i+1];put({dur:i===1?3.5:3,t0:reach(a,z.s),who:a,cap:'place',cam:z.cam})}
     const hit=reach(w,GLASS);put({dur:1.5,t0:hit-1.55,who:w,cap:'place',cam:K([165,6.2,2.3,62],[188,4.2,1.7,68])});
     put({dur:3,t0:hit-.12,who:w,cap:'place',cam:()=>u=>({fest:GLASS+27,x:3.6,h:1.5,f:lerp(33,60,u*u)}),slow:u=>u<.5?.32:u<.62?lerp(.32,1,(u-.5)/.12):1});
-    const back=Math.max(w.run.t-2.1,hit+1.7);put({dur:2.5,t0:back,who:w,cap:'place',cam:K([155,5.4,1.8,62],[24,5.6,1.5,58])});
-    put({dur:4.5,t0:back+2.5,who:w,cap:'table',side:shots.at(-1).side,cam:K([24,5.6,1.5,58],[-14,8.2,2.2,54])});
-    let f=0;for(const q of shots){q.f0=f;q.n=Math.round(q.dur*FPS);f+=q.n;q.clock=[q.t0];for(let i=1;i<=q.n;i++)q.clock.push(q.clock[i-1]+(q.slow?q.slow(i/q.n):1)/FPS)}total=f;
+    const back=Math.max(w.run.t-1.6,hit+1.7);put({dur:2,t0:back,who:w,cap:'place',cam:K([155,5.4,1.8,62],[176,5.8,1.7,62])});
+    // Finale: Kamera steht im Wohnzimmer, die Tür ist noch zu
+    const t1=w.run.t+w.home.door-.3;put({dur:3.5,t0:t1,who:w,cap:'place',side:1,home:true,cam:K([24,5.6,1.5,58],[24,5.6,1.5,58])});
+    put({dur:4.5,t0:0,who:w,cap:'table',side:1,home:true,after:true,cam:K([24,5.6,1.5,58],[24,5.6,1.5,58])});
+    let f=0;for(const q of shots){q.f0=f;q.n=Math.round(q.dur*FPS);f+=q.n;if(q.after)q.t0=shots[shots.indexOf(q)-1].clock.at(-1);q.clock=[q.t0];for(let i=1;i<=q.n;i++){const c=q.clock[i-1];q.clock.push(c+(q.home?k.home.slow(q.who.home,c-q.who.run.t):q.slow?q.slow(i/q.n):1)/FPS)}}total=f;
     // Freie Sicht? Jede Einstellung von beiden Seiten prüfen und die bessere nehmen
-    for(const q of shots)if(q.cap==='place'&&!q.slow){const a=hidden(q);if(!a)continue;const was=[q.cam,q.track];q.side*=-1;q.cam=q.make(q.side);q.track=null;if(hidden(q)>=a){q.side*=-1;[q.cam,q.track]=was}}
-    const z=shots.at(-1);z.side=shots.at(-2).side;z.cam=z.make(z.side);z.track=null}
+    for(const q of shots)if(q.cap==='place'&&!q.slow&&!q.home){const a=hidden(q);if(!a)continue;const was=[q.cam,q.track];q.side*=-1;q.cam=q.make(q.side);q.track=null;if(hidden(q)>=a){q.side*=-1;[q.cam,q.track]=was}}
+    }
 
   /* ---------- Kamera ---------- */
   const v=new T.Vector3,look=new T.Vector3,sm=v=>ease(clamp(v,0,1));
@@ -70,8 +74,9 @@ export async function studio(k){
   // Fahrt vorab berechnen: rechtzeitig über Hindernisse steigen, dann alles glätten
   function path(q){if(q.track)return q.track;const E=[];for(let i=-18;i<=q.n+18;i++)E.push(raw(q,i));const top=E.map((_,i)=>{let m=0;for(let j=-7;j<=7;j++)m=Math.max(m,E[clamp(i+j,0,E.length-1)].h);return m});
     return q.track=E.slice(18,18+q.n+1).map((e,i)=>{let h=0,g=0,b=0,x=0;for(let j=-9;j<=9;j++){const c=i+18+j,z=1+Math.cos(j/10*Math.PI);h+=top[c]*z;b+=E[c].base*z;x+=E[c].x*z;g+=z}return{...e,h:h/g,base:b/g,x:x/g}})}
-  function shoot(q,i){const m=path(q)[Math.min(i,q.n)],h=m.h,b=m.base,x=m.x;
-    const r=roomAt(m.s);let y=b+h;if(r.top)y=Math.min(y,yAt(m.s)+(laneOf(m.s,x)?.top||r.top)-.4);k.P(m.s,x,y,cam.position);const ah=q.cap==='table'?1.5:1.15;
+  function shoot(q,i){if(q.home){const f=q.who.home,t=q.clock[Math.min(i,q.n)]-q.who.run.t;k.home.step(f,t);cam.up.set(0,1,0);cam.fov=k.home.cam(f,t,true,cam.position,look,true)+(q.cap==='table'?8*sm(i/24):0);cam.lookAt(look);cam.aspect=W/H;cam.setViewOffset(W,H,0,H*(q.cap==='table'?lerp(.05,.15,sm(i/24)):.05),W,H);cam.updateProjectionMatrix();return{s:k.home.HS+4,a:f}}
+    const m=path(q)[Math.min(i,q.n)],h=m.h,b=m.base,x=m.x;
+    const tp=laneOf(m.s,x)?.top||k.topAt(m.s);let y=b+h;if(tp)y=Math.min(y,yAt(m.s)+tp-.4);k.P(m.s,x,y,cam.position);const ah=q.cap==='table'?1.5:1.15;
     k.P(m.a.s-(q.all?1.2:0),m.a.x,m.a.y+ah,look);cam.up.set(0,1,0);cam.lookAt(look);cam.fov=m.f;cam.aspect=W/H;
     // Der Fahrer sitzt im oberen Drittel, unten bleibt Platz für Text und Instagram-Knöpfe
     cam.setViewOffset(W,H,0,H*(q.cap==='table'?lerp(.075,.25,sm(i/24)):.075),W,H);cam.updateProjectionMatrix();return m}
@@ -83,13 +88,13 @@ export async function studio(k){
   const R=rng(DAY),rnd=a=>(R()-.5)*2*a,dir=new T.Vector3,noz=new T.Vector3;
   function draw(f){const q=shots.find(q=>f<q.f0+q.n)||shots.at(-1),i=f-q.f0,t=q.clock[i],dt=(q.clock[i+1]??t+1/FPS)-t,cut=i===0||f!==last+1;last=f;if(cut)clean();k.setTime(t);
     const st=cast.map(a=>at(a,t)),foc=st[cast.indexOf(q.who)];
-    cast.forEach((a,j)=>{const s=st[j];if(cut)a.r.pt=0;k.pose(a.r,s.s,s.x,s.y,s.vx,!!s.fire,s.air,false,s.spin,s.flip,s.vy);if(s.yaw)a.r.g.rotation.y+=s.yaw;
+    cast.forEach((a,j)=>{const s=st[j];if(s.home){for(const e of k.home.events(a.home,t-dt-a.run.t,t-a.run.t))k.home.fx(e,a.home,{foam:k.foam,bits:k.bits,rnd});a.mat.opacity=1;a.mat.depthWrite=true;a.r.g.visible=true;a.blob.visible=false;return}a.blob.visible=true;if(cut)a.r.pt=0;k.pose(a.r,s.s,s.x,s.y,s.vx,!!s.fire,s.air,false,s.spin,s.flip,s.vy);if(s.yaw)a.r.g.rotation.y+=s.yaw;
       // Wer dem gezeigten Fahrer im Weg ist, wird durchsichtig
       const near=a===q.who?9:Math.hypot(s.s-foc.s,(s.x-foc.x)*1.2,s.y-foc.y);a.mat.opacity=a===q.who||q.all?1:sm((near-1)/1.6);a.mat.depthWrite=a.mat.opacity>.6;a.r.g.visible=a.mat.opacity>.03;
       k.P(s.s,s.x,s.f+.035,a.blob.position);a.blob.rotation.x=-Math.PI/2;a.blob.scale.setScalar(clamp(1-(s.y-s.f)*.12,.4,1));a.blob.material.opacity=.36*a.mat.opacity;
       if(s.fire&&t<a.run.t){a.fo+=dt*80;k.fwd(s.s,dir);a.r.g.updateMatrixWorld(true);noz.set(a.r.gx,0,-.85).applyMatrix4(a.r.piv.matrixWorld);const V=(at(a,t+.05).s-s.s)*20,pal=k.FOAM[a.look.fuel]||k.FOAM[0];while(a.fo>1){a.fo--;const w=dir.clone().multiplyScalar(V-15-R()*8);w.x+=rnd(2.2);w.z+=rnd(2.2);w.y=-1.5+rnd(1.6);k.foam.add(noz,w,.24+R()*.2,.12,.62,-1,pal[R()*pal.length|0])}}
       // Glas bricht, wenn der Erste hindurchfährt
-      PANES.forEach((g,m)=>{if(s.s>=g.s&&at(a,t-dt).s<g.s&&Math.abs(s.x-g.x)<g.w&&k.panes[m].visible)for(let z=0;z<(m?40:110);z++){k.P(g.s,s.x+rnd(m?2.4:4.8),yAt(g.s)+R()*(m?3.2:5),noz);k.fwd(g.s,dir);k.bits.add(noz,dir.clone().multiplyScalar(30*(.4+R()*.8)).add(v.set(rnd(4),R()*5,rnd(4))),1.8,.14+R()*.42,.22,13,['#ffe9c9','#cfeef2','#ffffff'][z%3])}})});
+      PANES.forEach((g,m)=>{if(s.s>=g.s&&at(a,t-dt).s<g.s&&Math.abs(s.x-g.x)<g.w&&k.panes[m].visible)for(let z=0;z<(m?40:110);z++){k.P(g.s,s.x+rnd(m?2.4:4.8),yAt(g.s)+R()*(m?3.2:5),noz);k.fwd(g.s,dir);k.bits.add(noz,dir.clone().multiplyScalar(30*(.4+R()*.8)).add(v.set(rnd(4),R()*5,rnd(4))),1.8,.14+R()*.42,.22,13,k.panes[m].bits[z%3])}})});
     PANES.forEach((g,m)=>k.panes[m].visible=!cast.some((a,j)=>st[j].s>=g.s&&Math.abs(a.run.rec.find(z=>z[0]>=g.s)?.[1]-g.x)<g.w));
     if(q.cap==='table'&&i<50&&i%6===0)for(let z=0;z<16;z++){k.P(foc.s+rnd(5),rnd(5),foc.y+5+R()*2,noz);k.bits.add(noz,v.set(rnd(2),R()*2,rnd(2)).clone(),2.4,.3,.24,5,[RED,'#ffffff',SUN,'#3f8f86'][z%4])}
     const fy=yAt(foc.s);k.foam.tick(dt,fy);k.bits.tick(dt,fy);const m=shoot(q,i);k.sky.position.copy(cam.position);mood(m.s,cut);rend.render(scene,cam);
@@ -106,7 +111,7 @@ export async function studio(k){
     // leichter Verlauf, damit helle Schrift überall lesbar ist
     let g=c2.createLinearGradient(0,0,0,560);g.addColorStop(0,'rgba(42,28,43,.6)');g.addColorStop(1,'rgba(42,28,43,0)');c2.fillStyle=g;c2.fillRect(0,0,W,560);g=c2.createLinearGradient(0,1060,0,H);g.addColorStop(0,'rgba(42,28,43,0)');g.addColorStop(.45,'rgba(42,28,43,.5)');g.addColorStop(1,'rgba(42,28,43,.68)');c2.fillStyle=g;c2.fillRect(0,1060,W,H-1060);
     text('Stuhlgang 365',W/2,320,112);text(location.hostname==='localhost'?'Beispiel mit Testfahrern':`Strecke vom ${date}`,W/2,378,40,{sh:null,w:700,n:'Barlow'});
-    if(q.cap!=='table'){const tags=cast.map((a,j)=>{const s=st[j];k.P(s.s,s.x,s.y+a.r.top+.3+(s.flip?.5:0),v).project(cam);return{a,z:v.z,x:(v.x+1)/2*W,y:Math.max(486,(1-v.y)/2*H)}}).filter(e=>e.z<1&&e.x>-60&&e.x<W+60&&e.y>300&&e.y<1500).sort((a,b)=>b.z-a.z);
+    if(q.cap!=='table'){const tags=cast.map((a,j)=>{const s=st[j];k.P(s.s,s.x,s.y+a.r.top+.3+(s.flip?.5:0),v).project(cam);return{a,z:v.z,x:(v.x+1)/2*W,y:Math.max(486,(1-v.y)/2*H)}}).filter(e=>(!q.home||e.a===q.who)&&e.z<1&&e.x>-60&&e.x<W+60&&e.y>300&&e.y<1500).sort((a,b)=>b.z-a.z);
       for(const e of tags){const me=e.a===q.who&&!q.all,sz=me?46:34,al=me?1:e.a.mat.opacity*.9;font(sz);const s=(e.a.place?e.a.place+'  ':'')+e.a.name,w=c2.measureText(s).width+sz;c2.globalAlpha=al;pill(e.x-w/2,e.y-sz*1.25,w,sz*1.35,sz*.3,me?SUN:'rgba(42,28,43,.78)');c2.fillStyle=me?INK:'#fff';c2.textAlign='center';c2.fillText(s,e.x,e.y-sz*.25);c2.globalAlpha=1}}
     if(q.cap==='hook'){const L=$('rhook').value.split(/(?<=[.!?]) /).flatMap(z=>wrap(z,900,118)).slice(0,3),y=1500-L.length*118;L.forEach((s,j)=>{const u=pop(i,3+j*9);c2.globalAlpha=u;text(s,W/2,y+j*122+(1-u)*60,118,{max:940});c2.globalAlpha=1})}
     if(q.cap==='place'){const a=q.who,sub=shots.filter(z=>z.who===a&&z.cap==='place'),j=sub.indexOf(q),i0=j?99:i,u=pop(i0,2),u2=pop(i0,7),u3=pop(i0,14),x=80;
@@ -124,6 +129,8 @@ export async function studio(k){
     const table=shots.at(-1).f0/FPS,glassShot=shots.find(q=>q.slow),gT=glassShot.f0/FPS,bass=[55,55,65.4,55,49,49,58.3,65.4];
     for(let b=0;b<len*2;b++){const t=b/2,quiet=t>=gT&&t<gT+1.5;if(quiet)continue;tone(t,150,42,.2,.9,'sine');if(b%2)noise(t,.14,.42,'bandpass',1900,.8);noise(t+.25,.05,.16,'highpass',8000);noise(t+.125,.03,.07,'highpass',9000);noise(t+.375,.03,.07,'highpass',9000);const f=bass[(b>>1)%8];for(const o of[0,.125,.25,.375])if(!(b%4===3&&o===.125))tone(t+o,f*(o===.375?2:1),f*(o===.375?2:1),.11,.3,'sawtooth')}
     const lead=[440,523.3,659.3,523.3,587.3,523.3,440,392];for(let j=0;j<len;j++)if(!(j>=gT-.5&&j<gT+1.5))for(const [o,h] of[[0,0],[.25,1],[.625,2]])tone(j+o,lead[(j*3+h)%8],lead[(j*3+h)%8],.16,.1,'square');
+    // Haustür, Couch und Bier
+    for(const q of shots)if(q.home)for(let i=1;i<=q.n;i++)for(const e of k.home.events(q.who.home,q.clock[i-1]-q.who.run.t,q.clock[i]-q.who.run.t)){const t=(q.f0+i)/FPS;if(e==='tür'){noise(t,.6,1,'lowpass',1500);noise(t,.3,.5,'bandpass',2600);tone(t,130,45,.35,.6,'square')}if(e==='couch'){noise(t,.45,1,'lowpass',420);tone(t,100,38,.4,.9,'sine');tone(t+.05,210,520,.35,.25,'sine')}if(e==='bier'){tone(t,1250,900,.09,.3,'sine');tone(t+.06,1700,1500,.2,.2);noise(t,.5,.25,'highpass',3800)}}
     for(const q of shots){const t=q.f0/FPS;if(q.f0){noise(Math.max(0,t-.12),.3,.5,'bandpass',900,.8,5200)}}
     // Löscher des gezeigten Fahrers, Landungen, Tricks
     for(const q of shots){let on=null,air=false,tr=false;for(let i=0;i<=q.n;i++){const a=at(q.who,q.clock[i]),t=(q.f0+i)/FPS;if(a.fire&&i<q.n){on??=t}else if(on!==null){noise(on,Math.max(.12,t-on+.1),.2,'bandpass',3200,.6);on=null}if(air&&!a.air)tone(t,120,48,.18,.6,'sine');air=a.air;const w=!!(a.spin||a.flip);if(w&&!tr)noise(t,.32,.4,'bandpass',700,1,2600);tr=w}}
@@ -140,7 +147,7 @@ export async function studio(k){
   /* ---------- Vorschau und Export ---------- */
   let busy=false,playing=0,ctx;const msg=s=>$('rmsg').textContent=s,stop=()=>{playing++;ctx?.close();ctx=null;$('rplay').textContent='Vorschau'};
   async function prepare(){stop();for(const i of['rplay','rmake'])$(i).disabled=true;const L=list.filter(e=>!off.has(e.id)).slice(0,5);if(!L.length){msg('Setz mindestens einen Haken.');return}msg('Läufe werden geladen …');
-    try{const runs=[];for(const e of L)runs.push(await run(e));dress();const extra=L.length<5?1:0,n=L.length+extra;cast=L.map((e,i)=>add(e,runs[i],i,n));if(extra)cast.push(add({name:'Praktikant (Bot)',look:k.INTERN,t:k.bot.t,place:0},k.bot,n-1,n));
+    try{const runs=[];for(const e of L)runs.push(await run(e));dress();const extra=L.length<5?1:0,n=L.length+extra;cast=L.map((e,i)=>add(e,runs[i],i,n));{const w=cast[0],o=w.run;w.home=k.home.begin(w.r,{s:o.s,x:o.x,y:o.y,v:o.v,vy:o.vy});w.r.doll.material(w.mat);k.home.reset();k.home.screen(fmt(w.t)+' s',k.NEXT)}if(extra)cast.push(add({name:'Praktikant (Bot)',look:k.INTERN,t:k.bot.t,place:0},k.bot,n-1,n));
       script();words();rend.setPixelRatio(1);rend.setSize(W,H,false);draw(20);msg(L.length<5?`Erst ${L.length} ${L.length===1?'Lauf':'Läufe'} im Ziel. Das Video wird kürzer, und der Praktikant fährt mit.`:'');for(const i of['rplay','rmake'])$(i).disabled=false}catch(e){msg(e.message||'Das hat nicht geklappt.')}}
   $('rplay').onclick=async()=>{if(playing%2){stop();return}playing++;const me=playing;$('rplay').textContent='Anhalten';ctx=new AudioContext;const buf=await sound();if(me!==playing)return;const s=ctx.createBufferSource();s.buffer=buf;s.connect(ctx.destination);s.start();const t0=ctx.currentTime;const step=()=>{if(me!==playing)return;const f=Math.floor((ctx.currentTime-t0)*FPS);if(f>=total){stop();return}if(f!==last)draw(f);requestAnimationFrame(step)};step()};
   $('rmake').onclick=async()=>{if(busy)return;if(playing%2)stop();busy=true;for(const i of['rplay','rmake'])$(i).disabled=true;$('rbar').hidden=false;$('rout').hidden=true;try{const blob=await make(p=>{$('rbar').firstElementChild.style.width=p*100+'%';msg(`Video wird erstellt: ${Math.round(p*100)} %. Lass diesen Tab offen.`)});done(blob)}catch(e){msg('Fehler: '+(e.message||e))}busy=false;$('rbar').hidden=true;for(const i of['rplay','rmake'])$(i).disabled=false};

@@ -1,84 +1,66 @@
 // Der Rechenkern: Strecke, Hindernisse, Physik. Läuft im Spiel UND auf dem Server.
 // Wichtig: Wer hier etwas an Strecke oder Physik ändert, macht alte Protokolle ungültig. Danach "npm run strecken" ausführen.
 import {FIRST,TRACKS} from './tracks.js';
+import {MAPS,ORDER,KIND} from './maps.js';
 export const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, ease=t=>t*t*(3-2*t);
 export const rng=seed=>()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 
-/* ---------- Strecke: Räume, Mittellinie, Höhen ---------- */
-// parts: [Länge, Drehung in Grad (+ = links), Gefälle in m]
-const ROOMS=[
- {id:'office',name:'Großraumbüro',hw:6.4,top:4.8,fog:'#f2c79a',light:1,a:'#3f9388',b:'#388377',wall:'#f7e8cf',base:'#e0793f',gap:29,parts:[[60,0,0],[45,26,0],[45,-26,0],[30,0,0]]},
- {id:'hall',name:'Flur',hw:4.3,top:4.6,fog:'#f3dcb8',light:1,a:'#d8b98c',b:'#cdac7c',wall:'#fbf0dc',base:'#3f8f86',gap:30,parts:[[20,0,0],[48,62,0],[24,0,0],[52,-72,0],[24,0,0]]},
- {id:'stairs',name:'Treppenhaus',hw:4.6,top:6,fog:'#e59a78',light:.95,a:'#c9beb2',b:'#a99d92',wall:'#e2714f',base:'#8f2f22',gap:0,parts:[[10,0,0],[22,0,8],[14,18,0],[22,0,8],[14,-18,0],[22,0,8],[12,0,0]]},
- {id:'canteen',name:'Kantine',hw:6.6,top:5.2,fog:'#f6d9a0',light:1.05,a:'#fff1cf',b:'#f0b63f',wall:'#8fc7b0',base:'#fff6e6',gap:29,parts:[[40,0,0],[50,-24,0],[50,30,0],[24,0,0]]},
- {id:'server',name:'Serverraum',hw:4.5,top:4.6,fog:'#1c2b4d',light:.62,a:'#33496f',b:'#2b3e61',wall:'#243659',base:'#48d6c2',gap:31,parts:[[22,0,0],[38,46,0],[20,0,0],[40,-56,0],[24,0,0]]},
- {id:'lobby',name:'Empfang',hw:7,top:8,fog:'#f7c08c',light:1.08,a:'#f0e6d6',b:'#e0d2bd',wall:'#b9543c',base:'#5b2436',gap:30,parts:[[104,0,0]]},
- {id:'street',name:'Straße',hw:7.6,top:0,fog:'#f49a72',light:1,a:'#574f63',b:'#544c60',wall:'#6b5570',base:'#e9dccb',gap:31,parts:[[3,0,7],[230,0,0]]}
-];
-const START=7, cx=[],cz=[],cy=[],ch=[],ck=[];
-{ let x=0,z=0,y=0,h=0,s=0;
-  for(const r of ROOMS){ r.s0=s;
+/* ---------- Karte: Räume, Mittellinie, Höhen, Seitenräume ---------- */
+// Es ist immer genau eine Karte aktiv. use(name) schaltet um, die exportierten Werte unten ändern sich mit.
+const START=7,built={};
+let MAP,ROOMS,cx,cz,cy,ch,ck,LEN,GLASS,FINISH,BR,PANES,WAYS,ids;
+function build(name){const m=MAPS[name],w={name,def:m,cx:[],cz:[],cy:[],ch:[],ck:[]};let x=0,z=0,y=0,h=0,s=0;
+  w.ROOMS=m.rooms.map(q=>({...q}));
+  for(const r of w.ROOMS){ r.s0=s;
     for(const [len,deg,drop] of r.parts) for(let i=0;i<len;i++){
       const k=deg*Math.PI/180/len*(1-Math.cos(2*Math.PI*(i+.5)/len));
-      cx.push(x);cz.push(z);cy.push(y);ch.push(h);ck.push(Math.round(k*1e9)/1e9);
+      w.cx.push(x);w.cz.push(z);w.cy.push(y);w.ch.push(h);w.ck.push(Math.round(k*1e9)/1e9);
       h+=k;x+=Math.sin(h);z+=Math.cos(h);y-=drop/len;s++;
-    } r.s1=s; } }
-const LEN=cx.length, GLASS=ROOMS[5].s1-1, FINISH=ROOMS[6].s0+165;
+    } r.s1=s; }
+  w.LEN=w.cx.length;w.GLASS=w.ROOMS[5].s1-1;w.FINISH=w.ROOMS[6].s0+165;
+  // s0 Öffnung beginnt, a..b Trennwand, s1 wieder zusammen, W Breite, boost Tempo, auf das der Weg beschleunigt
+  w.BR=m.sides.map(q=>{const o=w.ROOMS[q.room].s0;return{...q,s0:o+q.at[0],a:o+q.at[1],b:o+q.at[2],s1:o+q.at[3]}});
+  w.PANES=[{s:w.GLASS,x:0,w:w.ROOMS[5].hw,h:m.rooms[5].top||5,kind:m.front.glass},...w.BR.filter(b=>b.pane).map(b=>({s:b.a+2,x:b.side*(w.ROOMS[b.room].hw+.2+b.W/2),w:b.W/2-.2,h:b.top,kind:b.pane}))];
+  w.WAYS=m.ways;w.ids=Object.keys(m.ways);return w}
+export function use(name){if(MAP?.name===name)return;MAP=built[name]||=build(name);({ROOMS,cx,cz,cy,ch,ck,LEN,GLASS,FINISH,BR,PANES,WAYS,ids}=MAP)}
 const at=(A,s)=>{s=clamp(s,0,LEN-1.001);const i=s|0;return A[i]+(A[i+1]-A[i])*(s-i)};
 const roomAt=s=>{for(const r of ROOMS)if(s<r.s1)return r;return ROOMS[6]};
 const blend=(s,key)=>{for(let i=1;i<ROOMS.length;i++){const d=s-ROOMS[i].s0;if(Math.abs(d)<7)return lerp(ROOMS[i-1][key],ROOMS[i][key],ease((d+7)/14))}return roomAt(s)[key]};
 const hwAt=s=>blend(s,'hw'), yAt=s=>at(cy,s);
 
-/* ---------- Nebenwege: Seitenräume (BR) und erhöhte Bahnen (decks) ---------- */
-// s0 Öffnung beginnt, a..b Trennwand, s1 wieder zusammen, W Breite, boost Tempo, auf das der Weg beschleunigt
-const HALL=ROOMS[1].s0,STAIR=ROOMS[2].s0,CANT=ROOMS[3].s0,SERV=ROOMS[4].s0,STR=ROOMS[6].s0;
-const BR=[
- {id:'boss',name:'Chefbüro',side:1,s0:HALL+84,a:HALL+100,b:HALL+136,s1:HALL+152,W:6.4,top:3.5,boost:41,fa:'#8f2f3a',fb:'#842a36',wall:'#b27646',base:'#5b2a1c'},
- {id:'chute',name:'Müllrutsche',side:-1,s0:STAIR+22,a:STAIR+46,b:STAIR+84,s1:STAIR+98,W:3.6,top:3.5,boost:58,stick:1,fa:'#b9c3c9',fb:'#b0bac1',wall:'#66757e',base:'#f3c23c'},
- {id:'kitchen',name:'Küche',side:-1,s0:CANT+88,a:CANT+102,b:CANT+136,s1:CANT+150,W:5.2,top:3.5,boost:46,fa:'#e9f1ee',fb:'#c9dcd7',wall:'#dfe9e6',base:'#5f8f8a'}];
 const outer=(b,s)=>s<b.s0||s>=b.s1?0:s<b.s0+6?b.W*ease((s-b.s0)/6):s<b.b?b.W:b.W*(b.s1-s)/(b.s1-b.b);
 const laneOf=(s,x)=>BR.find(b=>s>=b.a&&s<b.b&&b.side*x>hwAt(s)+.2)||null;
 function lim(s,lane){const w=hwAt(s);let lo=-w,hi=w;for(const b of BR)if(s>=b.s0&&s<b.s1){const o=w+outer(b,s);
   if(s<b.a||s>=b.b){if(b.side>0)hi=o;else lo=-o}else if(lane===b){if(b.side>0){lo=w+.4;hi=o}else{hi=-w-.4;lo=-o}}}return[lo,hi]}
-const PANES=[{s:GLASS,x:0,w:ROOMS[5].hw,h:8},{s:BR[0].a+2,x:ROOMS[1].hw+.2+BR[0].W/2,w:BR[0].W/2-.2,h:3.5}];
 // Bahn: Rampe r lang bis Höhe h, am Ende Kante mit Zusatzhöhe k
 const deckH=(d,s)=>Math.min(1,(s-d.s0)/d.r)*d.h+(d.k&&s>d.s1-3?(s-d.s1+3)/3*d.k:0);
-const WAYS={table:'Konferenztisch',boss:'Chefbüro',chute:'Müllrutsche',rail:'Geländer',jump:'Tischsprung',kitchen:'Küche',racks:'Serverschränke',truck:'Autotransporter'};
-
 /* ---------- Hindernisse des Tages ---------- */
-// hs = halbe Länge, hx = halbe Breite, h = Höhe
-const KIND={desk:[.65,1.15,1.15],plant:[.5,.5,1.8],copier:[.55,.7,1.3],cooler:[.35,.35,1.6],cart:[.8,.5,1.2],boss:[.4,.5,1.9],table:[.95,.95,.85],trolley:[.55,.8,1.8],rack:[.6,1,2.4],box:[.6,.7,1.25],sofa:[.6,1.3,.95],desk2:[.7,1.6,1.2],car:[2.1,1,1.45],bin:[.4,.4,1.1],scooter:[.8,.3,1.2]};
-const SET={office:['desk','desk','desk','plant','copier','boss'],hall:['copier','plant','cooler','cart','box','boss'],canteen:['table','table','trolley','table','boss'],server:['rack','rack','box','cart'],lobby:['sofa','plant','desk2','boss'],street:['car','car','bin','scooter']};
 function makeCourse(seed){
   const R=rng(seed),puddles=[],cans=[],flip=()=>R()<.5?-1:1; let obs=[],gx=0;
   const put=(k,s,x,keep)=>{const d=KIND[k];obs.push({k,s,x,hs:d[0],hx:d[1],h:d[2],keep})};
-  const deck=(id,room,s0,r,s1,side,hw,h,k,boost,style)=>({id,s0,r,s1,side,x:side*(ROOMS[room].hw-hw),hw,h,k,boost,style});
-  const decks=[deck('table',0,92,6,122,flip(),1.35,1,.62,0,'table'),
-    {id:'rail',s0:STAIR+39,r:6,s1:STAIR+82,side:1,x:ROOMS[2].hw-1.05,hw:.55,h:.85,k:0,boost:55,stick:1,style:'rail'},
-    deck('racks',4,SERV+54,7,SERV+84,flip(),1.2,1.1,.4,0,'racks'),
-    deck('truck',6,STR+88,7,STR+110,flip(),1.4,1.5,.6,42,'truck'),
-    {id:'',s0:GLASS-7,r:6.5,s1:GLASS-.5,side:0,x:0,hw:9,h:1.1,k:0,boost:0,style:'ramp'}];
+  const decks=MAP.def.decks.map(d=>{const q=ROOMS[d.room],side=d.side==='r'?flip():d.side;return{id:d.id,s0:q.s0+d.at[0],r:d.at[1],s1:q.s0+d.at[2],side,x:side*(q.hw-(d.in||d.hw)),hw:d.hw,h:d.h,k:d.k,boost:d.boost,stick:d.stick,style:d.style}});
+  decks.push({id:'',s0:GLASS-7,r:6.5,s1:GLASS-.5,side:0,x:0,hw:9,h:1.1,k:0,boost:0,style:'ramp'});
   const free0=s=>{let w=hwAt(s),lo=-w,hi=w;for(const d of decks)if(d.side&&s>d.s0-3&&s<d.s1+3){if(d.side>0)hi=d.x-d.hw;else lo=d.x+d.hw}return[lo,hi]};
   const lure=[...decks.filter(d=>d.id).map(d=>[d.s0,d.x]),...BR.map(b=>[b.s0+4,b.side*(hwAt(b.s0)-1)])];
   for(const r of ROOMS){ if(!r.gap)continue;
-    const from=r.id==='office'?58:r.id==='street'?r.s0+60:r.s0+22, to=r.id==='street'?FINISH-12:r.id==='lobby'?r.s1-30:r.s1-10;
+    const from=r.s0+(r.from||22), to=r.out?FINISH-12:r.s1-(r.to||10), jump=MAP.def.jump;
     let n=0;
     for(let s=from;s<to;s+=r.gap+R()*5,n++){
       const [lo,hi]=free0(s), free=1.75+R()*.35, w=hwAt(s);
       gx+=flip()*(1.6+R()*3.4);
       for(const [q,x] of lure)if(q-s>3&&q-s<38)gx=clamp(gx,x-4.2,x+4.2);
       gx=clamp(gx,lo+free+.1,hi-free-.1);
-      if(r.id==='canteen'&&n===1){ // Rampe über eine Tischreihe, daneben eine schmale Lücke
+      if(r===ROOMS[jump.room]&&n===jump.row){ // Rampe über eine Tischreihe, daneben eine schmale Lücke
         const side=gx>0?-1:1; decks.push({id:'jump',s0:s-9,r:5,s1:s-4,side:0,x:side*w*.42,hw:1.7,h:1.2,k:0,boost:0,style:'ramp'});
-        gx=-side*(w-1.9); for(let x=-w+1;x<w-.6;x+=2.05) if(Math.abs(x-gx)>2.5) put('table',s+1,x,true);
+        gx=-side*(w-1.9); const wide=KIND[jump.kind][1]; for(let x=-w+wide+.05;x<w-.6;x+=2*wide+.15) if(Math.abs(x-gx)>wide+1.55) put(jump.kind,s+1,x,true);
         continue; }
       for(const side of [-1,1]){ let edge=gx+side*free, first=true; const end=side>0?hi:-lo;
-        while(side*edge<end-.5){ const set=SET[r.id], k=set[R()*set.length|0], hx=KIND[k][1];
+        while(side*edge<end-.5){ const set=r.set, k=set[R()*set.length|0], hx=KIND[k][1];
           if(side*edge+2*hx>end+.35)break;
           if(first||R()<.62) put(k,s+(first?0:(R()-.5)*5),edge+side*hx);
           edge+=side*(2*hx+.25+R()*.7); first=false; } }
       if(R()<.42) cans.push({s:s+r.gap*.5,x:clamp(gx+(R()-.5)*5,-w+1,w-1),h:0});
-      if((r.id==='hall'||r.id==='canteen')&&R()<.45) puddles.push({s:s+r.gap*.45,x:clamp(gx+(R()-.5)*3,-w+1.6,w-1.6),hs:2.4,hx:1.5});
+      if(r.wet&&R()<.45) puddles.push({s:s+r.gap*.45,x:clamp(gx+(R()-.5)*3,-w+1.6,w-1.6),hs:2.4,hx:1.5});
     } }
   // Anfahrt, Landezone und Öffnungen freihalten
   const zones=[];
@@ -88,12 +70,11 @@ function makeCourse(seed){
   obs=obs.filter(o=>o.keep||!inZ(o,o.hs,o.hx));
   const clear=o=>!decks.some(d=>o.s>d.s0-3&&o.s<d.s1+3&&Math.abs(o.x-d.x)<d.hw+1.6);
   for(const L of[cans,puddles])L.splice(0,L.length,...L.filter(clear));
-  { const b=BR[0],w=ROOMS[1].hw,f=flip(),i=w+.4,o=w+b.W;put('desk2',b.a+17,f>0?i+1.65:o-1.65,true);put('boss',b.a+27,f>0?o-1.3:i+1.3,true);put('plant',b.a+4,f>0?i+.5:o-.5,true) }
-  { const b=BR[2],w=ROOMS[3].hw,f=flip(),i=w+.4,o=w+b.W;put('trolley',b.a+13,-(f>0?i+.85:o-.85),true);put('trolley',b.a+26,-(f>0?o-.85:i+.85),true) }
+  for(const b of BR)if(b.put){const w=ROOMS[b.room].hw,f=flip(),i=w+.4,o=w+b.W;for(const [k,ds,m,far] of b.put)put(k,b.a+ds,b.side*((f>0)!==!!far?i+m:o-m),true)}
   for(const d of decks)if(d.id&&d.id!=='jump')cans.push({s:(d.s0+d.r+d.s1)/2,x:d.x,h:d.h});
-  cans.push({s:STAIR+66,x:-ROOMS[2].hw-2,h:0},{s:STAIR+20,x:0,h:0});
+  for(const [q,s,x] of MAP.def.cans)cans.push({s:ROOMS[q].s0+s,x,h:0});
   obs.sort((a,b)=>a.s-b.s);
-  return {obs,decks,puddles,cans,soft:true};
+  return {obs,decks,puddles,cans,soft:true,map:MAP.name};
 }
 export let C;
 
@@ -175,16 +156,18 @@ function pilot(p,plan){ // Computergegner; "plan" nennt die Nebenwege, die er ni
 }
 function simBot(plan){const p=newRun();let u=[0,false],n=0;while(!p.end&&p.t<90){const q=n++%6===0;if(q)u=pilot(p,plan);step(p,u[0],u[1],q&&u[2])}p.ev=[];return p}
 // Strecke gilt erst, wenn der Bot auf dem Hauptweg und auf allen Nebenwegen ankommt
-const ids=Object.keys(WAYS),without=x=>new Set(ids.filter(i=>i!==x));
-const botPlan=(day,i)=>{const q=rng(day+i),a=ids[q()*8|0];return new Set([a,ids[(ids.indexOf(a)+2+(q()*5|0))%8]])};
-export function pickCourse(day){let b,i;const keep=C;try{for(i=0;i<400;i++){C=makeCourse(day*64+i);b=simBot(botPlan(day,i));
-  if(b.end==='done'&&[null,without('chute'),without('rail')].every(x=>simBot(x).end==='done'))break}return{c:C,bot:b,i}}finally{C=keep}}
-// Die Auswahl kostet Rechenzeit, deshalb steht sie für die nächsten Jahre fertig in tracks.js: je Tag [Variante, Bot-Zeit]
+const without=x=>new Set(ids.filter(i=>i!==x));
+const botPlan=(day,i)=>{const q=rng(day+i),a=ids[q()*ids.length|0];return new Set([a,ids[(ids.indexOf(a)+2+(q()*5|0))%ids.length]])};
+// Welche Karte ist an welchem Tag dran? Steht fest in tracks.js, danach reihum
+export const mapOf=day=>{const n=dayNo(day)-dayNo(FIRST),k=TRACKS[n]?.[2];return ORDER[k??((n%ORDER.length)+ORDER.length)%ORDER.length]};
+export function pickCourse(day){let b,i;const keep=C;use(mapOf(day));try{for(i=0;i<400;i++){C=makeCourse(day*64+i);b=simBot(botPlan(day,i));
+  if(b.end==='done'&&[null,...MAP.def.split.map(without)].every(x=>simBot(x).end==='done'))break}return{c:C,bot:b,i}}finally{setCourse(keep)}}
+// Die Auswahl kostet Rechenzeit, deshalb steht sie für die nächsten Jahre fertig in tracks.js: je Tag [Variante, Bot-Zeit, Karte]
 const dayNo=n=>Math.round(Date.UTC(n/1e4|0,(n/100|0)%100-1,n%100)/864e5);
 export const known=day=>TRACKS[dayNo(day)-dayNo(FIRST)]||null;
-export function courseOf(day){const k=known(day);if(!k){const q=pickCourse(day);return{c:q.c,botT:q.bot.t,i:q.i}}return{c:makeCourse(day*64+k[0]),botT:k[1],i:k[0]}}
-export function botRun(day,course){const keep=C;C=course.c;try{return simBot(botPlan(day,course.i))}finally{C=keep}}
-export const setCourse=c=>{C=c};
+export function courseOf(day){const k=known(day);use(mapOf(day));if(!k){const q=pickCourse(day);return{c:q.c,botT:q.bot.t,i:q.i}}return{c:makeCourse(day*64+k[0]),botT:k[1],i:k[0]}}
+export function botRun(day,course){const keep=C;setCourse(course.c);try{return simBot(botPlan(day,course.i))}finally{setCourse(keep)}}
+export function setCourse(c){C=c;if(c)use(c.map)}
 
 /* ---------- Eingaben als Protokoll: daraus lässt sich jeder Lauf exakt nachrechnen ---------- */
 // Alle 2 Takte ein Wert: (Lenkung -20..20 + 20)*4 + Löscher*2 + Trick
@@ -192,10 +175,11 @@ const drive=(p,c)=>{step(p,((c>>2)-20)/20,!!(c&2),!!(c&1)&&p.n%2===0);p.n++};
 const enc=L=>{let o='';for(let i=0;i<L.length;){let j=i;while(j<L.length&&L[j]===L[i]&&j-i<1295)j++;o+=L[i].toString(36).padStart(2,'0')+(j-i).toString(36).padStart(2,'0');i=j}return o};
 const valid=s=>typeof s==='string'&&s.length>0&&s.length<=60000&&s.length%4===0&&/^[0-9a-z]+$/.test(s);
 // Spielt ein Protokoll nach und liefert den Lauf, egal ob Ziel oder Crash. null = Unsinn oder nicht zu Ende.
-export function replay(s,c,quiet=false){if(!valid(s))return null;const keep=C;C=c;
-  try{const p=newRun();p.quiet=quiet;for(let i=0;i<s.length&&!p.end;i+=4){const k=parseInt(s.slice(i,i+2),36),n=parseInt(s.slice(i+2,i+4),36);if(k>163||!n)return null;for(let j=0;j<n&&!p.end;j++){if(p.t>120)return null;drive(p,k);if(!p.end)drive(p,k)}if(quiet)p.ev.length=0}p.ev=[];return p.end?p:null}finally{C=keep}}
+export function replay(s,c,quiet=false){if(!valid(s))return null;const keep=C;setCourse(c);
+  try{const p=newRun();p.quiet=quiet;for(let i=0;i<s.length&&!p.end;i+=4){const k=parseInt(s.slice(i,i+2),36),n=parseInt(s.slice(i+2,i+4),36);if(k>163||!n)return null;for(let j=0;j<n&&!p.end;j++){if(p.t>120)return null;drive(p,k);if(!p.end)drive(p,k)}if(quiet)p.ev.length=0}p.ev=[];return p.end?p:null}finally{setCourse(keep)}}
 export const resim=(s,c)=>{const p=replay(s,c);return p&&p.end==='done'?p:null};
 // Wie ähnlich sind zwei Protokolle? 1 = gleich. Damit fallen abgeschriebene Läufe auf.
 export function alike(a,b){const un=s=>{const o=[];for(let i=0;i<s.length;i+=4){const k=parseInt(s.slice(i,i+2),36);for(let n=parseInt(s.slice(i+2,i+4),36);n>0;n--)o.push(k)}return o},x=un(a),y=un(b),m=Math.max(x.length,y.length);let g=0;for(let i=Math.min(x.length,y.length)-1;i>=0;i--)if(x[i]===y[i])g++;return m?g/m:0}
 
-export {ROOMS,START,LEN,GLASS,FINISH,at,roomAt,blend,hwAt,yAt,HALL,STAIR,CANT,SERV,STR,BR,outer,laneOf,lim,PANES,deckH,WAYS,DT,G,newRun,floorAt,step,pilot,simBot,ids,drive,enc,cx,cz,cy,ch,ck};
+use('office');
+export {MAP,ROOMS,START,LEN,GLASS,FINISH,at,roomAt,blend,hwAt,yAt,BR,outer,laneOf,lim,PANES,deckH,WAYS,DT,G,newRun,floorAt,step,pilot,simBot,ids,drive,enc,cx,cz,cy,ch,ck};

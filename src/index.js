@@ -1,5 +1,6 @@
 // Server für das Spiel: prüft Läufe, führt Bestenliste und Serien. Läuft als Cloudflare Worker mit D1-Datenbank.
 import {courseOf, replay, alike, ids} from '../public/sim.js';
+import {CHEFS} from '../public/maps.js';
 import {OPT, LK, owns} from '../public/items.js';
 import {cleanName} from './namen.js';
 
@@ -68,7 +69,7 @@ async function submit(env, p, body) {
   const days = [...new Set([...list(p.days), day])].sort((a, b) => a - b).slice(-90);
   const found = new Set(p.wday === day ? p.wlist.split(',').filter(Boolean) : []); for (const w of run.ways) found.add(w);
   p.days = JSON.stringify(days); p.best = Math.max(p.best, longest(days)); p.lasthash = hash; p.wday = day; p.wlist = [...found].join(',');
-  if (fresh && !done && run.hit?.k === 'boss') p.boss = Math.min(999, p.boss + 1);
+  if (fresh && !done && CHEFS.includes(run.hit?.k)) p.boss = Math.min(999, p.boss + 1);
   if (done && run.t < course(day).botT) p.bot = 1;
   if (found.size >= ids.length) p.ways = 1;
   const tasks = [env.DB.prepare('UPDATE players SET days=?,best=?,lasthash=?,wday=?,wlist=?,boss=?,bot=?,ways=?,seen=? WHERE id=?').bind(p.days, p.best, p.lasthash, p.wday, p.wlist, p.boss, p.bot, p.ways, n.day, p.id)];

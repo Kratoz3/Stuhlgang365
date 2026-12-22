@@ -6,6 +6,8 @@ Bürostuhl-Rennen mit täglicher Strecke, Bestenliste, Geistern, Serien und Kost
 
 - `public/index.html`, `public/game.js`: das Spiel (Bild, Ton, Steuerung, Menüs)
 - `public/sim.js`: Strecke und Physik. **Spiel und Server benutzen dieselbe Datei.**
+- `public/maps.js`: die Karten (Büro, Baustelle, Supermarkt) mit Räumen, Nebenwegen, Hindernissen, Farben und Sprüchen
+- `public/welt.js`: baut die Karte des Tages als 3D-Bild, `public/zuhause.js`: das Couch-Finale, `public/puppe.js`: Ragdoll
 - `public/items.js`: Kostüme und wodurch man sie freischaltet
 - `public/tracks.js`: vorberechnete Streckenauswahl bis Ende 2029
 - `public/impressum.html`, `public/datenschutz.html`: Entwürfe, gelbe Stellen ausfüllen
@@ -31,6 +33,7 @@ Bürostuhl-Rennen mit täglicher Strecke, Bestenliste, Geistern, Serien und Kost
 ## Wichtig bei Änderungen
 
 - Wer Strecke oder Physik in `sim.js` ändert, macht die Läufe des laufenden Tages ungültig. Danach `npm run strecken` ausführen und am besten kurz nach Mitternacht veröffentlichen.
+- Neue Karte: in `maps.js` eintragen, hinten an `ORDER` anhängen, in `welt.js` neue Hindernisse zeichnen, dann `npm run strecken`. Das Skript lässt heute und morgen unverändert, damit laufende Bestenlisten gültig bleiben.
 - Neue Kostüme in `items.js` immer hinten anfügen, denn gespeichert wird die Nummer.
 
 ## Was der Server prüft

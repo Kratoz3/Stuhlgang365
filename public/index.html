@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <title>Stuhlgang 365</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<meta name="description" content="Stuhlgang 365: Mit Bürostuhl und Feuerlöscher aus dem siebten Stock in den Feierabend. Jeden Tag eine neue Strecke. Wer ist heute am schnellsten draußen?">
-<meta property="og:title" content="Stuhlgang 365: Wer ist heute am schnellsten draußen?"><meta property="og:description" content="Mit Bürostuhl und Feuerlöscher aus dem siebten Stock auf die Straße. Jeden Tag eine neue Strecke."><meta property="og:type" content="website"><meta property="og:image" content="vorschau.jpg"><meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="Stuhlgang 365: Mit Bürostuhl und Feuerlöscher von der Arbeit auf die Couch. Büro, Baustelle, Supermarkt: jeden Tag eine andere Strecke. Wer ist heute am schnellsten draußen?">
+<meta property="og:title" content="Stuhlgang 365: Wer ist heute am schnellsten draußen?"><meta property="og:description" content="Mit Bürostuhl und Feuerlöscher von der Arbeit auf die Couch. Jeden Tag eine andere Strecke."><meta property="og:type" content="website"><meta property="og:image" content="vorschau.jpg"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><meta name="theme-color" content="#f0a672">
 <script src="boot.js"></script>
 <style>
@@ -85,6 +85,7 @@ button.go:active{transform:translateY(4px);box-shadow:0 1px 0 var(--deep)}
 #pad i{flex:1;border-radius:16px;background:var(--paper);box-shadow:inset 0 -8px 0 #d9c6a5;display:grid;place-items:center}
 #pad i::before{content:"";border:20px solid transparent;border-right:28px solid var(--ink);border-left:0;margin-top:-6px}#pad i+i::before{border-right:0;border-left:28px solid var(--ink)}
 #pad i.on{background:#ffc93c;box-shadow:inset 0 5px 0 #c08d1c}#hud.how #pad{opacity:1}
+#hud.home>:not(#clock,#split,#tricktext){display:none}
 #stick.pull{border-color:transparent;background:none}#stick.pull i{inset:20px}
 @media(max-height:650px){#how .hand{height:290px!important;font-size:0}#how .hand b{font-size:21px}}
 #stick.on{opacity:.95}#stick i{position:absolute;inset:24px;border-radius:50%;background:#fff;box-shadow:inset 0 -6px 0 #d9c6a5}
@@ -109,7 +110,7 @@ button.go:active{transform:translateY(4px);box-shadow:0 1px 0 var(--deep)}
 #sign{margin:-4px 0 14px}#sign label{display:block;font-weight:700;margin-bottom:4px}#sign div{display:flex;gap:8px}#sign input{flex:1}#sign button{background:var(--ink);color:#fff;font-size:20px;padding:8px 14px}
 #menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:12px;align-items:center;text-align:center;padding:52px 18px 22px;pointer-events:none}
 #menu h1{margin:0;font-size:clamp(44px,14.6vw,112px);line-height:.88;font-weight:800;color:#fff;text-shadow:0 5px 0 var(--deep)}
-#menu header{margin-bottom:auto}
+#menu header{margin-bottom:auto}#menu #heute{margin-top:16px;font:800 30px/1 "Barlow Condensed","Arial Narrow",sans-serif}#menu #claim{margin-top:6px}
 #menu header p{margin-top:12px;color:#fff;font-weight:700;text-shadow:0 2px 0 rgba(42,28,43,.6)}
 .card{width:min(100%,430px);background:var(--paper);border-radius:10px;padding:16px;pointer-events:auto;box-shadow:0 6px 0 rgba(42,28,43,.35)}
 .card .go{width:100%;font-size:30px;min-height:64px}
@@ -140,7 +141,7 @@ button.go:active{transform:translateY(4px);box-shadow:0 1px 0 var(--deep)}
 #look .row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px}#look .row button{min-height:58px;width:auto}#dice{background:#f1dfc0}
 </style>
 <main id="menu">
-  <header id="head"><h1>Stuhlgang 365</h1><p>Vom siebten Stock in den Feierabend.<br>Der Löscher gibt Schub, die Möbel geben nicht nach.</p></header>
+  <header id="head"><h1>Stuhlgang 365</h1><p id="heute">Heute: <b id="map"></b></p><p id="claim"></p></header>
   <div class="card" id="look" hidden>
     <input id="nick" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Dein Name" aria-label="Dein Name">
     <div id="cats"></div><div id="tiles"></div><div id="dots"></div><p id="lnote"></p>
