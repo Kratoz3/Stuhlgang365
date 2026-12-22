@@ -1,0 +1,8 @@
+@font-face{font-family:"Barlow Condensed";font-weight:800;font-display:swap;src:url(fonts/barlow-condensed-latin-800-normal.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:500;font-display:swap;src:url(fonts/barlow-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:700;font-display:swap;src:url(fonts/barlow-latin-700-normal.woff2) format("woff2")}
+*{box-sizing:border-box}body{margin:0;background:#fff6e6;color:#2a1c2b;font:500 17px/1.55 Barlow,system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:24px 18px 60px}h1,h2{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:800;line-height:1.05}h1{font-size:44px;margin:18px 0}h2{font-size:27px;margin:30px 0 6px}p{margin:0 0 12px}a{color:#8f1510}
+mark{background:#ffc93c;padding:0 4px}.warn{background:#ffc93c;padding:12px 14px;border-radius:8px;font-weight:700}
+button,input{font:700 16px Barlow,system-ui,sans-serif;min-height:44px;border-radius:8px;padding:6px 12px;border:2px solid #d9c6a5;background:#fff;color:inherit}button{background:#2a1c2b;color:#fff;border:0;cursor:pointer}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid #e6d5b8;vertical-align:middle;white-space:nowrap}td button{min-height:40px;margin-right:6px;background:#f1dfc0;color:#2a1c2b}

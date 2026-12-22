@@ -1,0 +1,37 @@
+# Stuhlgang 365
+
+Bürostuhl-Rennen mit täglicher Strecke, Bestenliste, Geistern, Serien und Kostümen. Läuft als Cloudflare Worker mit D1-Datenbank.
+
+## Aufbau
+
+- `public/index.html`, `public/game.js`: das Spiel (Bild, Ton, Steuerung, Menüs)
+- `public/sim.js`: Strecke und Physik. **Spiel und Server benutzen dieselbe Datei.**
+- `public/items.js`: Kostüme und wodurch man sie freischaltet
+- `public/tracks.js`: vorberechnete Streckenauswahl bis Ende 2029
+- `public/impressum.html`, `public/datenschutz.html`: Entwürfe, gelbe Stellen ausfüllen
+- `public/verwaltung.html`: Läufe verstecken, Namen löschen, Spieler sperren (mit `ADMIN_KEY`)
+- `src/index.js`: der Server, `src/namen.js`: Namensfilter
+
+## Veröffentlichen
+
+1. Bei Cloudflare unter Workers dieses GitHub-Repository verbinden. Datenbank und Tabellen entstehen von selbst.
+2. Beim Worker unter Einstellungen ein Geheimnis `ADMIN_KEY` mit mindestens 12 Zeichen anlegen. Ohne diesen Schlüssel bleibt die Verwaltung gesperrt.
+3. Danach wird bei jeder Änderung im Hauptzweig automatisch neu veröffentlicht.
+
+## Am eigenen Rechner testen
+
+    npm install
+    cp .dev.vars.example .dev.vars     # ADMIN_KEY eintragen
+    npm run dev                        # http://localhost:8787
+    ADMIN_KEY=... npm test             # prüft den Server, in einem zweiten Fenster
+
+`npx wrangler dev --var TEST_SHIFT:1` stellt die Serveruhr einen Tag vor, um Serien zu testen. In der echten Umgebung nie setzen.
+
+## Wichtig bei Änderungen
+
+- Wer Strecke oder Physik in `sim.js` ändert, macht die Läufe des laufenden Tages ungültig. Danach `npm run strecken` ausführen und am besten kurz nach Mitternacht veröffentlichen.
+- Neue Kostüme in `items.js` immer hinten anfügen, denn gespeichert wird die Nummer.
+
+## Was der Server prüft
+
+Jeder Lauf kommt als Protokoll der Lenkbewegungen an und wird nachgefahren. Es zählt nur die Zeit, die dabei herauskommt. Kopien fremder Läufe werden erkannt. Nicht erkennbar ist ein Programm, das selbst fährt: Solche Zeiten kann man in der Verwaltung verstecken.

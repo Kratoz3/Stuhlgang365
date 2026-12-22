@@ -1,0 +1,31 @@
+// Prüft einen laufenden Server: npm run dev in einem Fenster, npm test im anderen
+import * as S from '../public/sim.js';
+const BASE=process.env.BASE||'http://localhost:8787',ADMIN=process.env.ADMIN_KEY||'test-schluessel-123';let bad=0;
+const ok=(n,v,x='')=>{if(!v)bad++;console.log(v?'  ok   ':'FEHLER ',n,x)};
+const call=async(p,{m='GET',b,c,h}={})=>{const r=await fetch(BASE+'/api'+p,{method:m,headers:{...(c?{authorization:'Bearer '+c}:{}),...(b?{'content-type':'application/json'}:{}),...h},body:b?(typeof b==='string'?b:JSON.stringify(b)):undefined});return{s:r.status,...await r.json()}};
+export function drive(course,plan,every,noise=0,seed=1){const R=S.rng(seed);S.setCourse(course.c);const p=S.newRun();let u=[0,false,false],n=0;while(!p.end&&p.t<90){if(p.n%2===0){const q=n++%every===0;if(q)u=S.pilot(p,plan);p.code=(Math.round(S.clamp(u[0]+(R()-.5)*noise,-1,1)*20)+20)*4+(u[1]?2:0)+(q&&u[2]?1:0);p.log.push(p.code)}S.drive(p,p.code)}return{log:S.enc(p.log),t:p.t,end:p.end,hit:p.hit?.k,ways:p.ways.size,codes:p.log}}
+const day=(await call('/day')).day,C=S.courseOf(day),all=x=>new Set(S.ids.filter(i=>i!==x)),good=[];for(let i=1;good.length<4&&i<200;i++){const r=drive(C,[all('rail'),all('chute'),new Set(['table','racks'])][i%3],2+i%3,.12,i);if(r.end==='done')good.push(r)}
+good.sort((a,b)=>b.t-a.t);let crash;for(let i=1;;i++){crash=drive(C,null,4,2.4,i);if(crash.end==='crash')break}
+const player=name=>call('/player',{m:'POST',b:{name,look:[0,12,0,0,0,0,0,7,7,5]}});
+const a=await player('Anna'),b=await player('Bernd');ok('neuer Spieler bekommt Code',/^(\w{4}-){3}\w{4}$/.test(a.code));
+let r=await call('/run',{m:'POST',c:a.code,b:{day,log:crash.log,tries:7}});ok('Crash zählt als Tag, keine Zeit',r.s===200&&r.me.days.includes(day)&&r.t===null&&r.rank===null);
+r=await call('/run',{m:'POST',c:a.code,b:{day,log:good[0].log,tries:3}});ok('echter Lauf, Zeit exakt',r.s===200&&r.t===good[0].t,r.t);const ra=r.rank;
+r=await call('/run',{m:'POST',c:b.code,b:{day,log:good[0].log}});ok('kopierter Lauf abgelehnt',r.s===422&&r.why==='kopie',r.why);
+let mix;for(let k=0;k<400;k++){mix=good[0].codes.slice();for(let i=k;i<mix.length;i+=90)mix[i]+=mix[i]<150?4:-4;if(S.resim(S.enc(mix),C.c))break}ok('(Testkopie kommt ins Ziel)',!!S.resim(S.enc(mix),C.c));r=await call('/run',{m:'POST',c:b.code,b:{day,log:S.enc(mix)}});ok('leicht veränderte Kopie abgelehnt',r.s===422&&r.why==='kopie',r.why||r.t);
+r=await call('/run',{m:'POST',c:b.code,b:{day,log:good[1].log}});ok('eigener Lauf angenommen',r.s===200&&r.t===good[1].t,'Platz '+r.rank);
+r=await call('/run',{m:'POST',c:a.code,b:{day,log:good[1].codes?S.enc(good[2].codes):'',tries:1}});ok('Verbesserung ersetzt die Zeit',r.s===200&&r.mine===good[2].t);
+r=await call('/run',{m:'POST',c:a.code,b:{day,log:crash.log}});ok('schlechterer Lauf lässt Bestzeit stehen',r.mine===good[2].t);
+for(const [n,x] of[['Unsinn','zz!!'],['leer',''],['abgebrochener Lauf',good[0].log.slice(0,200)],['Zahl',5]]){r=await call('/run',{m:'POST',c:a.code,b:{day,log:x}});ok('abgelehnt: '+n,r.s===422,r.s)}
+r=await call('/run',{m:'POST',c:a.code,b:{day:day-1,log:good[0].log}});ok('falscher Tag abgelehnt',r.s===409,r.s);
+r=await call('/run',{m:'POST',b:{day,log:good[0].log}});ok('ohne Code abgelehnt',r.s===401);r=await call('/run',{m:'POST',c:'AAAA-AAAA-AAAA-AAAA',b:{day,log:good[0].log}});ok('falscher Code abgelehnt',r.s===401);
+r=await call('/run',{m:'POST',c:a.code,b:'x'.repeat(80000)});ok('zu große Anfrage abgelehnt',r.s===413,r.s);r=await call('/me',{m:'POST',c:a.code,b:'[1]'});ok('kaputtes JSON abgelehnt',r.s===400);
+r=await call('/me',{m:'POST',c:a.code,b:{name:'<img src=x>',look:[99,14,-1,'a',0,0,0,6,6,0]}});ok('Name gesäubert, gesperrte Teile entfernt',r.me.name==='img srcx'&&r.me.look.every(x=>x===0),r.me.name+' '+r.me.look);
+r=await call('/me',{m:'POST',c:a.code,b:{name:'H1tler',look:[]}});ok('anstößiger Name geleert',r.me.name==='');
+r=await call('/me',{m:'POST',c:a.code.toLowerCase().replaceAll('-',' '),b:{name:'Anna',look:[2,8,1,0,1,0,5,1,1,1]}});ok('Code auch klein und mit Leerzeichen',r.s===200&&r.me.look[8]===1);
+await new Promise(f=>setTimeout(f,5200));r=await call('/day',{c:a.code});ok('Bestenliste',r.top.some(x=>x.id===a.id)&&r.top.every((x,i)=>!i||x.t>=r.top[i-1].t)&&!JSON.stringify(r).includes(a.code),r.top.map(x=>x.name+' '+x.t.toFixed(2)).join(', ')+` | ${r.tries} Versuche, ${r.home} im Ziel`);
+r=await call('/log?id='+b.id);ok('Geist abrufbar und nachrechenbar',S.resim(r.log,C.c)?.t===good[1].t);
+r=await call('/admin');ok('Verwaltung ohne Schlüssel zu',r.s===403);r=await call('/admin',{h:{'x-admin':ADMIN}});ok('Verwaltung mit Schlüssel',r.s===200&&r.runs.length>=2);
+await call('/admin',{m:'POST',h:{'x-admin':ADMIN},b:{id:b.id,was:'sperren'}});r=await call('/day');ok('gesperrter Spieler verschwindet',!r.top.some(x=>x.id===b.id));r=await call('/run',{m:'POST',c:b.code,b:{day,log:good[3].log}});r=await call('/log?id='+b.id);ok('und bleibt verschwunden',r.s===404);
+r=await call('/me',{m:'DELETE',c:a.code});ok('Daten löschen',r.s===200);r=await call('/day',{c:a.code});ok('danach unbekannt',r.me===null&&!r.top.some(x=>x.id===a.id));await call('/me',{m:'DELETE',c:b.code});
+const st=await player('Stress');let c429=0;for(let i=0;i<60;i++){const q=await call('/me',{m:'POST',c:st.code,b:{name:'S'+i}});if(q.s===429)c429++}ok('Bremse greift bei Dauerfeuer',c429>0,c429+' von 60 gebremst');await new Promise(f=>setTimeout(f,100));
+console.log(bad?bad+' Fehler':'Alles in Ordnung');process.exit(bad?1:0);

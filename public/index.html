@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Stuhlgang 365</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="description" content="Stuhlgang 365: Mit Bürostuhl und Feuerlöscher aus dem siebten Stock in den Feierabend. Jeden Tag eine neue Strecke. Wer ist heute am schnellsten draußen?">
+<meta property="og:title" content="Stuhlgang 365: Wer ist heute am schnellsten draußen?"><meta property="og:description" content="Mit Bürostuhl und Feuerlöscher aus dem siebten Stock auf die Straße. Jeden Tag eine neue Strecke."><meta property="og:type" content="website"><meta property="og:image" content="vorschau.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><meta name="theme-color" content="#f0a672">
+<script src="boot.js"></script>
+<style>
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(fonts/barlow-condensed-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:800;font-display:swap;src:url(fonts/barlow-condensed-latin-800-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow";font-weight:500;font-display:swap;src:url(fonts/barlow-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow";font-weight:700;font-display:swap;src:url(fonts/barlow-latin-700-normal.woff2) format("woff2")}
+:root{color-scheme:light;--red:#e02b20;--deep:#8f1510;--ink:#2a1c2b;--paper:#fff6e6;--sun:#ffb35c;--mint:#3f8f86}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:#f0a672;color:var(--ink);font:500 17px/1.45 Barlow,"DIN Alternate",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+h1,h2,.num,button{font-family:"Barlow Condensed","DIN Condensed","Arial Narrow",sans-serif}
+p{margin:0}
+[hidden]{display:none!important}
+button{font-weight:800;font-size:22px;min-height:52px;border:0;border-radius:8px;padding:8px 22px;cursor:pointer;color:var(--ink);background:#fff}
+button:focus-visible{outline:4px solid #fff;outline-offset:3px}
+button.go{background:var(--red);color:#fff;box-shadow:0 5px 0 var(--deep)}
+button.go:active{transform:translateY(4px);box-shadow:0 1px 0 var(--deep)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="Spielansicht"></canvas>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;color:#fff;text-shadow:0 2px 0 rgba(42,28,43,.75),0 0 14px rgba(42,28,43,.8)}
+#clock{position:absolute;top:52px;left:0;right:0;text-align:center;font-size:58px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
+#split{position:absolute;top:112px;left:0;right:0;text-align:center;font-size:24px;font-weight:800}
+#split.good{color:#b9ffd0}#split.bad{color:#ffd0c4}
+#room{position:absolute;top:26%;left:16px;right:16px;text-align:center;font-size:42px;line-height:1.05;font-weight:800;opacity:0;transition:opacity .35s}
+#room.on{opacity:1}
+#way{position:absolute;top:18px;left:16px;right:72px;height:14px;background:rgba(42,28,43,.45);border-radius:7px}
+#way i{position:absolute;top:-3px;width:20px;height:20px;margin-left:-10px;border-radius:50%;border:3px solid #fff;background:var(--red)}
+#way i.bot{background:#8a7f93;transform:scale(.7)}
+#way i.own{background:var(--mint);transform:scale(.7)}
+#kmh{position:absolute;left:18px;top:50px;font-size:32px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
+#kmh small{display:block;font-size:17px;margin-top:2px}
+#fire{position:absolute;left:20px;bottom:26px;width:118px;height:118px;padding:0;border-radius:50%;pointer-events:auto;touch-action:none;color:#fff;font-size:21px;line-height:1;text-shadow:none;background:conic-gradient(#fff calc(var(--p,100)*1%),rgba(42,28,43,.5) 0);box-shadow:none}
+#fire span{position:absolute;inset:9px;border-radius:50%;background:var(--red);display:grid;place-items:center;box-shadow:inset 0 -9px 0 var(--deep)}
+#fire.on span{background:#ff5a3c;box-shadow:inset 0 5px 0 var(--deep)}
+#fire.empty span{background:#6f6272;box-shadow:inset 0 -9px 0 #493f4c}
+#trick{position:absolute;left:37px;bottom:158px;width:84px;height:84px;padding:0;border-radius:50%;pointer-events:auto;touch-action:none;font-size:21px;background:var(--paper);box-shadow:inset 0 -7px 0 #d9c6a5;opacity:.5}
+#trick.on{opacity:1;background:#ffc93c;box-shadow:inset 0 -7px 0 #c08d1c}
+#tricktext{position:absolute;top:34%;left:16px;right:16px;text-align:center;font-size:56px;line-height:1;font-weight:800;color:#ffe08a;opacity:0;transform:scale(.7);transition:opacity .15s,transform .15s}
+#tricktext.on{opacity:1;transform:none}#tricktext.bad{color:#ffd0c4}
+#sound{position:fixed;top:6px;right:12px;width:48px;height:44px;min-height:44px;padding:0;background:none;color:#fff;z-index:5;display:grid;place-items:center}
+#sound svg{width:28px;height:28px;filter:drop-shadow(0 2px 0 rgba(42,28,43,.5))}
+#sound.off .waves{display:none}#sound:not(.off) .cross{display:none}
+</style>
+<div id="hud" hidden>
+  <div id="way"><i class="bot"></i><i class="own" hidden></i><i class="me"></i></div>
+  <div id="clock" class="num">0,00</div>
+  <div id="split" class="num"></div>
+  <div id="room" class="num"></div>
+  <div id="kmh" class="num"><b id="kmhv">0</b><small>km/h</small></div>
+  <div id="tricktext" class="num"></div>
+  <div id="stick" aria-hidden="true"><i></i></div>
+  <div id="pad" aria-hidden="true" hidden><i></i><i></i></div>
+  <button id="trick" aria-label="Trick in der Luft">Trick</button>
+  <button id="fire" aria-label="Feuerlöscher zünden"><span>Zünden</span></button>
+</div>
+<button id="sound" aria-label="Ton an oder aus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="waves" d="M16.5 8.5a5 5 0 010 7M19 6a9 9 0 010 12"/><path class="cross" d="M17 9.5l5 5M22 9.5l-5 5"/></svg></button>
+
+<style>
+#how{position:fixed;inset:0;background:rgba(42,28,43,.62);color:#fff;font-weight:700;line-height:1.3}
+#how h2{margin:0;padding:22px 64px 0;text-align:center;font-size:38px;line-height:1;font-weight:800}
+#how .seg{display:flex;gap:4px;width:min(calc(100% - 24px),380px);margin:10px auto 0;padding:4px;border-radius:10px;background:rgba(42,28,43,.7)}
+#how .seg button{flex:1;min-height:44px;padding:4px 6px;font-size:21px;background:none;color:#fff}#how .seg button[aria-pressed=true]{background:var(--paper);color:var(--ink)}
+#how .go{display:block;margin:12px auto 0;font-size:26px;min-height:54px;padding:6px 34px}
+#how .hand{position:absolute;border:3px dashed rgba(255,255,255,.75);border-radius:16px;padding:12px}
+#how b{display:block;font:800 25px/1.1 "Barlow Condensed","Arial Narrow",sans-serif;color:#ffe08a}
+#howl{left:8px;bottom:14px;width:40%;height:400px}#howr{right:12px;bottom:14px;width:calc(60% - 24px);height:400px}
+#hud{z-index:2}#hud.how>:not(#stick,#pad,#trick,#fire){display:none}#hud.how{pointer-events:none}#hud.how button{pointer-events:none;opacity:1}#hud.how #stick{opacity:1}
+#stick{position:absolute;right:44px;bottom:44px;width:112px;height:112px;border-radius:50%;border:4px solid rgba(255,255,255,.85);background:rgba(42,28,43,.28);opacity:.55}
+#pad{position:absolute;right:14px;bottom:26px;width:min(208px,calc(60% - 24px));height:112px;display:flex;gap:8px;opacity:.72}
+#pad i{flex:1;border-radius:16px;background:var(--paper);box-shadow:inset 0 -8px 0 #d9c6a5;display:grid;place-items:center}
+#pad i::before{content:"";border:20px solid transparent;border-right:28px solid var(--ink);border-left:0;margin-top:-6px}#pad i+i::before{border-right:0;border-left:28px solid var(--ink)}
+#pad i.on{background:#ffc93c;box-shadow:inset 0 5px 0 #c08d1c}#hud.how #pad{opacity:1}
+#stick.pull{border-color:transparent;background:none}#stick.pull i{inset:20px}
+@media(max-height:650px){#how .hand{height:290px!important;font-size:0}#how .hand b{font-size:21px}}
+#stick.on{opacity:.95}#stick i{position:absolute;inset:24px;border-radius:50%;background:#fff;box-shadow:inset 0 -6px 0 #d9c6a5}
+#stick::before,#stick::after{content:"";position:absolute;top:50%;margin-top:-9px;border:9px solid transparent}#stick::before{left:-30px;border-right-color:#fff}#stick::after{right:-30px;border-left-color:#fff}
+</style>
+<section id="how" hidden><h2>So steuerst du</h2>
+  <div class="seg" role="group" aria-label="Lenkart"><button data-m="joy">Joystick</button><button data-m="drag">Ziehen</button><button data-m="btn">Tasten</button></div>
+  <div class="seg" role="group" aria-label="Lenkgefühl"><button data-f="0">Ruhig</button><button data-f="1">Normal</button><button data-f="2">Direkt</button></div>
+  <button class="go" id="howgo">Alles klar, los</button>
+  <div id="howl" class="hand"><b>Linker Daumen</b>Zünden halten gibt Schub. Trick geht nur in der Luft</div>
+  <div id="howr" class="hand"><b>Rechter Daumen</b><span id="howtxt"></span></div></section>
+
+<style>
+.row2{display:flex;gap:10px;margin-top:12px}.row2 button{flex:1 1 auto;width:auto;margin:0;padding:8px 6px;font-size:20px}.row2 .soft{flex-shrink:0}.row2 .go{width:auto!important;font-size:22px!important;min-height:52px!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#board{text-align:left}#board h2{margin:0;flex:1;font-size:28px;line-height:1}
+.tabs{display:flex;align-items:center;gap:6px}.tabs button{min-height:44px;font-size:19px;padding:4px 12px;background:none}.tabs button[aria-pressed=true]{background:var(--ink);color:#fff}
+#list{list-style:none;margin:10px -6px 0;padding:0;max-height:38vh;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
+#list button{display:flex;gap:10px;align-items:baseline;width:100%;min-height:44px;padding:8px 10px;background:none;border-radius:6px;font-size:21px;font-weight:600;text-align:left}
+#list button:disabled{color:inherit;cursor:default}#list .mine{background:#f1dfc0}#list .sel{background:var(--red);color:#fff}
+#list .no{flex:none;width:30px;font-weight:800}#list .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#list .tm{flex:none;font-weight:800;font-variant-numeric:tabular-nums}
+#bnote{font-size:15px;line-height:1.35;margin-top:10px}#board>.soft{margin-top:10px}
+#sign{margin:-4px 0 14px}#sign label{display:block;font-weight:700;margin-bottom:4px}#sign div{display:flex;gap:8px}#sign input{flex:1}#sign button{background:var(--ink);color:#fff;font-size:20px;padding:8px 14px}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:12px;align-items:center;text-align:center;padding:52px 18px 22px;pointer-events:none}
+#menu h1{margin:0;font-size:clamp(44px,14.6vw,112px);line-height:.88;font-weight:800;color:#fff;text-shadow:0 5px 0 var(--deep)}
+#menu header{margin-bottom:auto}
+#menu header p{margin-top:12px;color:#fff;font-weight:700;text-shadow:0 2px 0 rgba(42,28,43,.6)}
+.card{width:min(100%,430px);background:var(--paper);border-radius:10px;padding:16px;pointer-events:auto;box-shadow:0 6px 0 rgba(42,28,43,.35)}
+.card .go{width:100%;font-size:30px;min-height:64px}
+.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 12px;margin:0 0 14px;text-align:left;font-size:15px;line-height:1.3}
+.keys b{display:block}
+.day{margin-top:4px;font-size:15px;text-wrap:balance}
+.soft{width:100%;margin-top:14px;background:#f1dfc0;font-size:21px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#look{text-align:left}
+#look label{display:block;font-weight:700;margin-bottom:4px}
+#nick,#nick2,#other{width:100%;height:50px;font:700 18px Barlow,system-ui,sans-serif;color:var(--ink);background:#fff;border:2px solid #d9c6a5;border-radius:8px;padding:0 12px;user-select:text;-webkit-user-select:text;touch-action:auto}
+#nick:focus,#nick2:focus,#other:focus{outline:3px solid var(--red);outline-offset:1px}
+#cats{display:flex;gap:2px;margin:10px -6px 8px;overflow-x:auto;touch-action:pan-x;scrollbar-width:none}
+#cats button{flex:1 0 auto;min-height:44px;padding:4px 5px;font-size:18px;background:none;border-radius:6px}#cats button[aria-pressed=true]{background:var(--ink);color:#fff}
+#tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:52px;gap:6px;height:168px;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
+#tiles button{position:relative;min-height:0;padding:2px 0;font-size:17px;line-height:1.05;background:#f1dfc0;border:3px solid transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow-wrap:anywhere}
+#tiles button[aria-pressed=true]{border-color:var(--red);background:#fff}#tiles .shut{background:#e2d3ba;color:#75655f}#tiles small{font:500 13px/1.1 Barlow,system-ui,sans-serif}#tiles svg{width:12px;height:12px;vertical-align:-1px;margin-right:3px}
+#dots{display:flex;gap:6px;margin-top:10px}#dots button{flex:1;min-height:38px;height:38px;max-width:44px;padding:0;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #d9c6a5}#dots button[aria-pressed=true]{box-shadow:0 0 0 3px var(--red)}
+#lnote{min-height:39px;margin:8px 0;font-size:14.5px;line-height:1.35}
+@media(max-height:680px){#tiles{height:110px}#lnote{min-height:20px;margin:6px 0}#nick{height:44px}#look .row button{min-height:50px}}
+.foot{display:flex;flex-wrap:wrap;gap:0 14px;justify-content:center;margin-top:4px;font-size:14px}.foot a,.foot button{color:var(--ink);font:500 14px/1.3 Barlow,system-ui,sans-serif;min-height:40px;padding:0;background:none;display:grid;place-items:center;text-decoration:underline;text-underline-offset:3px}
+#sync{text-align:left}#sync h2{margin:0 0 6px;font-size:30px;line-height:1}#sync p{font-size:15px;line-height:1.4}#sync label{display:block;margin-top:14px;font-weight:700}#snote{min-height:21px;margin-top:8px}
+.line{display:flex;gap:8px;align-items:center;margin-top:8px}.line input{flex:1;min-width:0;width:auto!important;font-size:16px!important;padding:0 8px!important}.line button{flex:none}.line b{flex:1;font-size:18px;line-height:1.3;user-select:text;-webkit-user-select:text}.line button{background:var(--ink);color:#fff;font-size:20px;min-height:50px;padding:8px 14px}
+#week{display:flex;gap:5px;margin-top:14px}#week i{flex:1;height:34px;border-radius:6px;display:grid;place-items:center;font:600 16px "Barlow Condensed","Arial Narrow",sans-serif;background:#f1dfc0;color:#75655f}#week .hit{background:var(--red);color:#fff}#week .now{box-shadow:0 0 0 2px var(--ink)}
+#serie{margin-top:8px;font-weight:700;font-size:16px;line-height:1.3}
+#news{display:flex;align-items:center;gap:10px;margin:10px 0 0;padding:10px 12px;border-radius:8px;background:#ffc93c}#news b{flex:1;line-height:1.25}#news button{background:var(--ink);color:#fff;font-size:20px;min-height:44px;padding:6px 14px}
+#end.lock .card{pointer-events:none}#end dl{font-size:16px}
+#pause{position:fixed;inset:0;z-index:4;background:rgba(42,28,43,.62);display:grid;place-items:center;padding:18px}#pause h2{margin:0 0 14px;font-size:40px;line-height:1}
+#look .row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px}#look .row button{min-height:58px;width:auto}#dice{background:#f1dfc0}
+</style>
+<main id="menu">
+  <header id="head"><h1>Stuhlgang 365</h1><p>Vom siebten Stock in den Feierabend.<br>Der Löscher gibt Schub, die Möbel geben nicht nach.</p></header>
+  <div class="card" id="look" hidden>
+    <input id="nick" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Dein Name" aria-label="Dein Name">
+    <div id="cats"></div><div id="tiles"></div><div id="dots"></div><p id="lnote"></p>
+    <div class="row"><button id="dice">Würfeln</button><button class="go" id="ok">Fertig</button></div>
+  </div>
+  <div class="card" id="board" hidden>
+    <div class="tabs"><h2>Bestenliste</h2><button id="tday" aria-pressed="true">Heute</button><button id="yday" aria-pressed="false">Gestern</button></div>
+    <ol id="list"></ol>
+    <p id="bnote"></p>
+    <div class="row2" id="pick" hidden><button class="go" id="duel"></button><button class="soft" id="watch">Ansehen</button></div>
+    <button class="soft" id="bback">Zurück</button>
+  </div>
+  <div class="card" id="sync" hidden>
+    <h2>Spielstand mitnehmen</h2>
+    <p>Mit diesem Code nimmst du Serie, Zeiten und Kostüme in einen anderen Browser oder auf ein neues Handy mit. Behalte ihn für dich.</p>
+    <div class="line"><b id="mycode"></b><button id="copy">Kopieren</button></div>
+    <label for="other">Du hast schon einen Code?</label>
+    <div class="line"><input id="other" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" maxlength="24"><button id="take">Laden</button></div>
+    <p id="snote" aria-live="polite"></p>
+    <div class="row2"><button class="soft" id="sback">Zurück</button><button class="soft" id="wipe">Meine Daten löschen</button></div>
+  </div>
+  <div class="card" id="main">
+    <div class="keys" id="keys"></div>
+    <button class="go" id="start" disabled>Lädt …</button>
+    <div class="row2"><button class="soft" id="open">Look</button><button class="soft" id="toBoard">Bestenliste</button><button class="soft" id="howto">Steuerung</button></div>
+    <div id="week" aria-hidden="true"></div><p id="serie"></p><p class="day" id="day"></p>
+    <p class="foot"><button id="toSync">Spielstand mitnehmen</button><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a></p>
+  </div>
+</main>
+
+<style>
+#end{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:18px 18px 22px;pointer-events:none}
+#end h2{margin:0;font-size:46px;line-height:1;font-weight:800}
+#end .big{font-size:64px;line-height:1;font-weight:800;color:var(--red);font-variant-numeric:tabular-nums}
+#end dl{display:grid;grid-template-columns:1fr auto;gap:2px 12px;margin:12px 0 16px;border-top:2px dashed #d9c6a5;padding-top:10px}
+#end dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
+#end .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start}
+#end .row button:last-child{min-height:64px;background:#f1dfc0}
+#end h2{overflow-wrap:anywhere}#end .soft{margin-top:10px;min-height:46px}
+#film{position:fixed;inset:0;pointer-events:none;text-align:center;color:#fff}
+#film h2{margin:0;padding-top:58px;font-size:54px;line-height:1;font-weight:800;text-shadow:0 4px 0 var(--deep),0 0 16px rgba(42,28,43,.6)}
+#film .num{font-size:44px;font-weight:800;font-variant-numeric:tabular-nums;text-shadow:0 2px 0 rgba(42,28,43,.6)}
+#film p{position:absolute;left:0;right:0;bottom:22px;font-size:15px;opacity:.85}
+</style>
+<section id="end" hidden aria-live="polite"><div class="card">
+  <h2 id="etitle"></h2><p id="etext"></p><div id="ebig" class="num big"></div>
+  <div id="news" hidden><b id="newst"></b><button id="newsgo">Anziehen</button></div>
+  <dl id="elist"></dl>
+  <div id="sign" hidden><label for="nick2">Name für die Bestenliste</label><div><input id="nick2" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false"><button id="signgo">Eintragen</button></div></div>
+  <div class="row"><button class="go" id="again">Nochmal</button><button id="replay">Replay</button></div>
+  <div class="row2"><button class="soft" id="endBoard">Bestenliste</button><button class="soft" id="toMenu">Look</button><button class="soft" id="endHow">Steuerung</button><button class="soft" id="share" hidden>Teilen</button></div>
+</div></section>
+<section id="pause" hidden><div class="card"><h2>Pause</h2><button class="go" id="goon">Weiterfahren</button><button class="soft" id="redo">Neu starten</button></div></section>
+<section id="film" hidden><h2>Stuhlgang 365</h2><div class="num" id="fname"></div><div class="num" id="ftime"></div><p>Tippen beendet das Replay</p></section>
+
+<script type="module" src="game.js"></script>
+</body>
+</html>
