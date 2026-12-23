@@ -31,7 +31,11 @@ export const NORMAL={thrust:16,jet:10,push:8,cruise:8.5,vmax:36,pad:35,kick:26,s
 /* ---------- Die aktive Karte ---------- */
 // Gibt es für die Ansicht: Karte, Start, Ziel, Hindernisse, Orte …
 export let M,START,HOME,SOLID,RAMP,ROUND,PROP,CAN,PAD,PLACE,IDS,CARS,DRAG,GRIP,PHYS,WATER,ground,soil,edge,place,area;
-export function use(m){M=m;({START,HOME,SOLID,RAMP,ROUND,PROP,CAN,PAD,PLACE,CARS,DRAG,ground,soil,edge,place,area}=m);GRIP=m.GRIP||{};PHYS={...NORMAL,...m.PHYS};WATER=m.WATER??-99;IDS=Object.keys(PLACE);gitter()}
+// Fahrtempo: 0.8 = man fährt überall genau 80 % so schnell, wie die Karten es angeben. Schwerkraft, Absprung, Flips und Lenkgefühl bleiben gleich.
+// Achtung: Wer das ändert, muss alle Karten neu einfahren (npm run karte <id>) und FASSUNG in karten.js hochzählen, alte Läufe passen dann nicht mehr
+export const FAHRT=.8;
+const drosseln=P=>{const o={...P,turn:[P.turn[0],P.turn[1],P.turn[2]*FAHRT],wind:P.wind/FAHRT};for(const k of['thrust','jet','push','cruise','vmax','pad','kick','slope','side','hard','bend'])o[k]=P[k]*FAHRT;return o};
+export function use(m){M=m;({START,HOME,SOLID,RAMP,ROUND,PROP,CAN,PAD,PLACE,CARS,ground,soil,edge,place,area}=m);DRAG=Object.fromEntries(Object.entries(m.DRAG).map(([k,v])=>[k,v/FAHRT]));GRIP=m.GRIP||{};PHYS=drosseln({...NORMAL,...m.PHYS});WATER=m.WATER??-99;IDS=Object.keys(PLACE);gitter()}
 const surf=rampY;
 // Nachschlagegitter: zu jedem Feld von 14 Metern alles, was dort im Weg sein kann. Hält auch große Karten mit tausend Häusern schnell
 const FELD=14,LEER={s:[],r:[],o:[],c:[],p:[],d:[]},FERTIG=new WeakMap;let NAH=new Map;
@@ -41,7 +45,7 @@ function gitter(){if(FERTIG.has(M)){NAH=FERTIG.get(M);return}FERTIG.set(M,NAH=ne
   CAN.forEach((c,i)=>rund('c',i,c.x,c.z,2));PROP.forEach((o,i)=>rund('p',i,o.x,o.z,2));for(const d of PAD)if(d.r)rund('d',d,d.x,d.z,d.r+1);else put('d',d,d.x0,d.x1,d.z0,d.z1)}
 
 /* ---------- Fahrphysik ---------- */
-export const newRun=()=>({x:START.x,z:START.z,y:START.y,h:START.h,w:0,vx:8*sin(START.h),vz:8*cos(START.h),vy:0,t:0,n:0,pr:100,empty:false,fire:false,air:false,brake:false,wet:false,down:0,lean:0,tr:null,tb:0,rw:0,la:-1,jb:0,ab:0,js:false,combo:[],tricks:0,crashes:0,got:new Set,gone:new Set,ways:new Set,zone:'',safe:[],st:0,rec:[],rt:0,log:[],end:null,ev:[],hit:null,pad:0,quiet:false});
+export const newRun=()=>({x:START.x,z:START.z,y:START.y,h:START.h,w:0,vx:8*FAHRT*sin(START.h),vz:8*FAHRT*cos(START.h),vy:0,t:0,n:0,pr:100,empty:false,fire:false,air:false,brake:false,wet:false,down:0,lean:0,tr:null,tb:0,rw:0,la:-1,jb:0,ab:0,js:false,combo:[],tricks:0,crashes:0,got:new Set,gone:new Set,ways:new Set,zone:'',safe:[],st:0,rec:[],rt:0,log:[],end:null,ev:[],hit:null,pad:0,quiet:false});
 export const speed=p=>Math.sqrt(p.vx*p.vx+p.vz*p.vz);
 export function floor(x,z,y){let f=ground(x,z);const N=nah(x,z);
   for(const b of N.s)if(b.y1<=y+.45&&b.y1>f&&x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1)f=b.y1;
@@ -133,7 +137,7 @@ function record(p){if(p.quiet)return;if(p.t>=p.rt){p.rt+=1/20;const q=p.tr?ease(
 // Wie schnell der Boden unter einem wegfällt. Damit bleibt man nach der Landung am Hang, statt weiterzuhüpfen
 function hang(p){const e=.03;return clamp((floor(p.x+p.vx*e,p.z+p.vz*e,p.y+.2)-floor(p.x,p.z,p.y+.2))/e,PHYS.tief,8)}
 function land(p,h=0){const s=clamp((h-p.vy)/16,0,1);p.vy=0;p.ev.push('land:'+s.toFixed(2));if(p.tr&&p.tr.t>p.tr.d*.78){p.combo.push(p.tr.k?1:0);p.tr=null}
-  if(p.tr){p.vx*=.72;p.vz*=.72;p.tr=null;p.combo=[];p.ev.push('fumble')}else if(p.combo.length){const n=p.combo.length,v=speed(p),k=v>1?Math.min(PHYS.vmax,v+2.6*n)/v:1;p.tricks+=n;p.vx*=k;p.vz*=k;p.pr=Math.min(100,p.pr+35*n);p.empty=false;p.ev.push('trick:'+p.combo.join(''));p.combo=[]}}
+  if(p.tr){p.vx*=.72;p.vz*=.72;p.tr=null;p.combo=[];p.ev.push('fumble')}else if(p.combo.length){const n=p.combo.length,v=speed(p),k=v>1?Math.min(PHYS.vmax,v+2.6*FAHRT*n)/v:1;p.tricks+=n;p.vx*=k;p.vz*=k;p.pr=Math.min(100,p.pr+35*n);p.empty=false;p.ev.push('trick:'+p.combo.join(''));p.combo=[]}}
 /* ---------- Eingaben als Protokoll: daraus lässt sich jeder Lauf exakt nachrechnen ---------- */
 // Je 2 Takte ein Wert: (Lenkung -20..20 + 20)*8 + Löscher*4 + Bremse*2 + Sprung oder Trick
 export const code=(s,f,b,t)=>(Math.round(clamp(s,-1,1)*20)+20)*8+(f?4:0)+(b?2:0)+(t?1:0);
@@ -151,6 +155,6 @@ export function alike(a,b){const x=dec(a),y=dec(b),m=Math.max(x.length,y.length)
 // Karten liegen als gepackte Tabellen vor (tools/karte.mjs). Hier wieder in Objekte mit lauter gleichen Feldern wandeln
 export const entpacken=({f,z})=>z.map(r=>{const o={};for(let i=0;i<f.length;i++)o[f[i]]=r[i]===null?undefined:r[i];return o});
 // Fährt eine Liste von Wegpunkten ab. Für Tests und als Beispiel
-export function pilot(p,route,mem){const q=route[mem.i]||route.at(-1),dx=q[0]-p.x,dz=q[1]-p.z,d=Math.hypot(dx,dz),v=speed(p);if(d<Math.max(q[2]||7,v>38?v*.32:0)&&mem.i<route.length-1){if(q[4])mem.j=true;mem.i++;return pilot(p,route,mem)}
+export function pilot(p,route,mem){const q=route[mem.i]||route.at(-1),dx=q[0]-p.x,dz=q[1]-p.z,d=Math.hypot(dx,dz),v=speed(p)/FAHRT;if(d<Math.max(q[2]||7,v>38?v*.32:0)&&mem.i<route.length-1){if(q[4])mem.j=true;mem.i++;return pilot(p,route,mem)}
   let e=Math.atan2(dx,dz)-p.h;e-=Math.round(e/TAU)*TAU;const n=route[mem.i+1];let turn=0;if(n){let g=Math.atan2(n[0]-q[0],n[1]-q[1])-Math.atan2(dx,dz);g-=Math.round(g/TAU)*TAU;turn=Math.abs(g)}
-  const lim=turn>.5&&d<v*(v>34?1.6:1.1)?(q[3]||PHYS.bend):99;return[clamp(-e*2.4,-1,1),Math.abs(e)<.45&&v<lim&&(mem.f=mem.f?p.pr>3:p.pr>35),Math.abs(e)>1.3&&v>9||v>lim+3,!!mem.j&&!(mem.j=false)]}
+  const lim=turn>.5&&d<v*(v>34?1.6:1.1)?(q[3]||PHYS.bend/FAHRT):99;return[clamp(-e*2.4,-1,1),Math.abs(e)<.45&&v<lim&&(mem.f=mem.f?p.pr>3:p.pr>35),Math.abs(e)>1.3&&v>9||v>lim+3,!!mem.j&&!(mem.j=false)]}

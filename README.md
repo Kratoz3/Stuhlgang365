@@ -65,6 +65,6 @@ Jeder Lauf kommt als Protokoll der Lenkbewegungen an und wird nachgefahren. Es z
 
 `tools/reel/drehbuch200.py` legt Einstellungen und Untertitel auf die Sekunden einer fertigen Aufnahme (`arbeit200/stimme.mp3`). Alle Fahrten starten am selben Punkt. Testserver starten, dann `reel200.py info`, `ton200.py`, `reel200.py film 0 5000 bild.mp4`, danach Bild und `ton.wav` zusammenfügen.
 
-## Spieltempo
+## Fahrtempo
 
-`TEMPO` in `public/game.js` (zurzeit 0.8) bestimmt, wie schnell die Physik-Uhr läuft. Physik, Protokolle und Datenbank rechnen unverändert in Physik-Sekunden, nur die Anzeige rechnet in echte Sekunden und echtes Tempo um. Deshalb bleiben alte Läufe, Bots und Bestenlisten gültig, wenn man den Wert ändert.
+`FAHRT` in `public/sim.js` (zurzeit 0.8) drosselt das Fahren auf allen Karten gleichmäßig. Schwerkraft, Absprung und Flips bleiben unverändert. Nach einer Änderung jede Karte neu einfahren (`npm run karte <id>`) und `FASSUNG` in `public/karten.js` um eins erhöhen: Dann beginnen neue Bestenlisten, denn alte Protokolle passen nicht mehr zur Physik. Auch `tools/reel/feld.json` und `laeufe.json` stammen noch aus Fassung 1.

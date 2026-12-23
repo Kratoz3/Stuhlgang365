@@ -10,3 +10,5 @@ export const wahl=(wunsch,day)=>KARTEN.some(k=>k.id===wunsch)?wunsch:mapOf(day);
 export const zaehlt=(id,day)=>TESTPHASE||id===mapOf(day);
 // Welche der vorbereiteten Fahrten fährt der Bot heute?
 export const botNr=(day,n)=>(nummer(day)%n+n)%n;
+// Fassung der Fahrphysik. Hochzählen, wenn sich Tempo, Schwerkraft oder Ähnliches ändert: dann beginnen neue Bestenlisten, alte Läufe passen nicht mehr
+export const FASSUNG=2;

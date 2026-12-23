@@ -11,9 +11,7 @@ import {OPT,LOCK,FEAT,LK,owns} from './items.js';
 import * as T from './three.module.min.js';
 /* ---------- Helfer ---------- */
 const $=i=>document.getElementById(i);
-// Spieltempo: 1 = so schnell, wie die Physik rechnet. Gerechnet und gespeichert wird immer in Physik-Sekunden, dadurch bleiben alte Läufe und Bestenlisten gültig.
-// Angezeigt werden echte Sekunden (fmt) und das wirklich gefahrene Tempo (kmh)
-let TEMPO=.8;const roh=z=>EN?z.toFixed(2):z.toFixed(2).replace('.',','),fmt=z=>roh(z/TEMPO),kmh=v=>Math.round(v*3.6*TEMPO);
+const fmt=z=>EN?z.toFixed(2):z.toFixed(2).replace('.',','),kmh=v=>Math.round(v*3.6);
 const QUER=matchMedia('(orientation:landscape) and (max-height:520px)'); // Handy quer
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const coarse=matchMedia('(pointer:coarse)').matches;
@@ -36,9 +34,9 @@ const KARTE=wahl(WUNSCH,DAY),ZAEHLT=zaehlt(KARTE,DAY),[plan,kulisse]=await Promi
 const bot=resim(plan.BOTS[botNr(DAY,plan.BOTS.length)][0]);
 
 /* ---------- Speicher nur in diesem Browser ---------- */
-const KEY='feierabend:4:'+DAY+':'+KARTE;let save={tries:0,best:null,rec:null,ways:[],up:null};
+const KEY='feierabend:5:'+DAY+':'+KARTE;let save={tries:0,best:null,rec:null,ways:[],up:null};
 try{save=Object.assign(save,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
-try{for(const k of Object.keys(localStorage))if(/^feierabend:(\d:|offen:|stadt$|karte$|how$|reelend$)/.test(k)&&!k.startsWith('feierabend:4:'+DAY))localStorage.removeItem(k)}catch(e){}
+try{for(const k of Object.keys(localStorage))if(/^feierabend:(\d:|offen:|stadt$|karte$|how$|reelend$)/.test(k)&&!k.startsWith('feierabend:5:'+DAY))localStorage.removeItem(k)}catch(e){}
 // Der beste Lauf je Karte bleibt über den Tag hinaus erhalten. Nach einem Umbau der Karte passt er vielleicht nicht mehr, dann fliegt er raus
 const REK='feierabend:rekord:'+KARTE;let rekord=null;const passt=o=>{try{const r=o?.log&&resim(o.log);return r&&Math.abs(r.t-o.t)<1e-6?{t:o.t,log:o.log}:null}catch(e){return null}};
 try{rekord=passt(JSON.parse(read(REK,'null')))}catch(e){}if(save.up&&(!rekord||save.up.t<rekord.t))rekord=passt(save.up)||rekord;
@@ -164,7 +162,7 @@ function goHome(real){const a=fin.t;slow=calm?1:home.slow(fin,a);fin.t+=real*slo
   const f=home.cam(fin,fin.t,innerHeight>innerWidth,eye,tgt,QUER.matches),sh=calm?0:shake*.08;eye.x+=rnd(sh);eye.y+=rnd(sh);cam.position.copy(eye);cam.up.set(0,1,0);cam.lookAt(tgt);F=f;cam.fov=f;cam.updateProjectionMatrix()}
 function results(){const opp=rival?rival.name:t('Der Praktikant'),ot=rival?rival.run.t:bot.t,d=last.t-ot,n=(a,e,m)=>t(a===1?e:m,a);
   $('etitle').textContent=last.best&&last.old!==null?t('Neuer Bestlauf!'):last.flug?t('Bauchlandung!'):look.name?t('{0} hat Feierabend!',look.name):t('Feierabend!');$('ebig').textContent=t('{0} s',fmt(last.t));
-  $('etext').textContent=!last.zaehlt?t('Ab zweieinhalb Minuten zählt die Zeit nicht mehr.'):(d<0?t('{0} ist noch im Büro.',opp):t('{0} war {1} s früher da.',opp,fmt(d)))+(sieg()?'':' '+t('Schlag den Praktikanten, dann zählt der Tag für Belohnungen.'));
+  $('etext').textContent=!last.zaehlt?t('Ab zwei Minuten zählt die Zeit nicht mehr.'):(d<0?t('{0} ist noch im Büro.',opp):t('{0} war {1} s früher da.',opp,fmt(d)))+(sieg()?'':' '+t('Schlag den Praktikanten, dann zählt der Tag für Belohnungen.'));
   const L=[[t('Platz heute'),''],[t('Bestzeit heute'),save.best===null?t('noch offen'):t('{0} s',fmt(save.best))],[t('Spitze'),kmh(spitze)+' km/h'],[t('Unterwegs'),n(last.tricks,'{0} Trick','{0} Tricks')+', '+n(last.crashes,'{0} Sturz','{0} Stürze')],[t('Orte entdeckt'),t('{0} von {1}',save.ways.length,S.IDS.length)]];
   $('elist').replaceChildren(...L.flatMap(([a,b],i)=>{const t=document.createElement('dt'),d=document.createElement('dd');t.textContent=a;d.textContent=b;if(!i)d.id='rank';return[t,d]}));
   $('sign').hidden=!(!look.name&&save.up);$('nick2').value='';show('end');uebersicht($('eplan'),last.rec);$('end').classList.add('lock');setTimeout(()=>$('end').classList.remove('lock'),380);drawRank();drawNews();eng()}
@@ -332,7 +330,7 @@ function pose(r,x,y,z,h,o){r.piv.rotation.set(kunst(r,o),-(o.spin||0),0);if(!o.g
 let foamT=0;function spray(dt){foamT+=dt*95;me.g.updateMatrixWorld(true);nz.set(me.gx,0,-.85).applyMatrix4(me.piv.matrixWorld);dv.set(Math.sin(p.h),0,Math.cos(p.h));const L=FOAM[worn.fuel]||FOAM[0];const hang=p.air?0:p.vy*(1-15/Math.max(15,S.speed(p)));while(foamT>1){foamT--;foam.add(nz,new V(p.vx-dv.x*(15+Math.random()*8)+rnd(2.2),hang-1.5+rnd(1.6),p.vz-dv.z*(15+Math.random()*8)+rnd(2.2)),.24+Math.random()*.2,.12,lerp(.62,.42,tempo),-1,L[Math.random()*L.length|0])}}
 const DICK={tanne:1.7,fels:5,baum:1.2,tower:4.6},rundum=S.ROUND.filter(o=>DICK[o.k]).map(o=>({x:o.x,z:o.z,r:DICK[o.k]*(o.s||1),y:gy(o.x,o.z)+o.h}));
 const inside=(x,y,z,m)=>rundum.some(o=>y<o.y&&(x-o.x)**2+(z-o.z)**2<o.r*o.r)||S.nah(x,z).s.some(b=>x>b.x0-m&&x<b.x1+m&&z>b.z0-m&&z<b.z1+m&&y<b.y1+m&&y>b.y0-m)||S.nah(x,z).r.some(r=>x>r.x0-m&&x<r.x1+m&&z>r.z0-m&&z<r.z1+m&&y<S.rampY(r,x,z)+m&&y>S.unten(r,x,z)-m);
-const VM=S.PHYS.vmax,flott=v=>calm?0:clamp((v-12)/(VM*.94-12),0,1);
+const VM=S.PHYS.vmax,flott=v=>calm?0:clamp((v-12*S.FAHRT)/(VM*.94-12*S.FAHRT),0,1);
 // Bei Tempo rückt die Kamera tiefer und näher, der Blickwinkel geht auf: die Welt fliegt schneller vorbei, der Stuhl bleibt gleich groß
 function chase(dt,x,y,z,h,v){const port=innerHeight>innerWidth,u=flott(v);tempo=lerp(tempo,u,1-Math.exp(-5*dt));kick=Math.max(0,kick-dt*2.4);let e=h-camH;e-=Math.round(e/TAU)*TAU;camH+=e*(1-Math.exp(-(p.air?2.6:4.6)*dt));const sn=Math.sin(camH),cs=Math.cos(camH),back=lerp(port?6.2:5.4,port?4.75:4.5,tempo),up=lerp(port?2.75:2.35,port?2:1.8,tempo)+clamp(me.top-1.95,0,.8)*.8;
   // Kamera rückt näher, wenn eine Wand dazwischen steht
@@ -392,7 +390,7 @@ let winkt=false;function drawHud(){$('clock').textContent=fmt(p.t);{const e=$('k
 // Geist aus der Aufzeichnung: 20 Punkte je Sekunde
 function geist(g,rec){const i=p.t*20,a=rec[Math.min(rec.length-1,i|0)],b=rec[Math.min(rec.length-1,(i|0)+1)],u=i%1,e=b[3]-a[3],x=lerp(a[0],b[0],u),z=lerp(a[1],b[1],u),far=Math.hypot(b[0]-a[0],b[1]-a[1])>6;pose(g,far?b[0]:x,lerp(a[2],b[2],u),far?b[1]:z,a[3]+e*u,{spin:a[5],flip:a[6],art:a[8],ghost:1});const n=Math.hypot(x-p.x,z-p.z)<2.6;g.g.children.forEach(c=>c.visible=!n&&!a[7]);return a}
 let lift=.24,pb=null,po=null;
-function tick(real){const dt=real*slow*(mode==='run'||mode==='film'&&!fin?TEMPO:1);let echt=null;time+=dt;shake=Math.max(0,shake-real*2.2);
+function tick(real){const dt=real*slow;let echt=null;time+=dt;shake=Math.max(0,shake-real*2.2);
   if(mode==='menu'){pose(me,p.x,p.y,p.z,p.h,{});blob.position.set(p.x,p.y+.03,p.z);menuCam();welt.fahren(time)}
   else if(mode==='run'||mode==='film'&&!fin){const live=mode==='run',m0=mode;acu+=dt;let q=0;if(film)film.t+=dt;
     while(acu>=S.DT&&mode===m0&&!fin&&q++<24){acu-=S.DT;if(p.n%2===0){if(live){p.c=S.code(lenk(),fire(),inp.tk?inp.rw||inp.dn:brake(),inp.tk);inp.tk=inp.rw=false;p.log.push(p.c)}else{if(film.i>=film.log.length){endFilm();return}p.c=film.log[film.i++]}}S.drive(p,p.c);if(p.ev.length)events(live)}if(q>23)acu=0;
@@ -421,5 +419,5 @@ $('day').textContent=t('Zu schlagen: der Praktikant mit {0} s',fmt(bot.t));
 // Kartenauswahl für die Testphase. Erscheint, sobald es mehr als eine Karte gibt
 if(TESTPHASE&&KARTEN.length>1){$('karten').hidden=false;$('karten').replaceChildren(...KARTEN.map(k=>{const b=document.createElement('button');b.textContent=t(k.name);if(k.id===mapOf(DAY)){const s=document.createElement('small');s.textContent=t('heute dran');b.append(s)}b.setAttribute('aria-pressed',k.id===KARTE);b.onclick=()=>{if(k.id!==KARTE)location.href=location.pathname+'?karte='+k.id};return b}));}
 panel('main');{const k=$('karten'),b=k.querySelector('[aria-pressed=true]');if(b){const u=k.getBoundingClientRect(),v=b.getBoundingClientRect();k.scrollLeft=v.left-u.left-(u.width-v.width)/2}}reset();$('start').textContent=t('Ausstempeln');$('start').disabled=false;gBot.g.visible=gOwn.g.visible=false;
-if(location.hostname==='localhost')window.spiel={get tempo(){return TEMPO},set tempo(v){TEMPO=v},FEHLT,makeRacer,pose,home,foam,bits,blob,inside,FOAM,fmt:roh,set zeit(v){time=v},get ich(){return me.g},S,T,K,scene,cam,rend,welt,board,inp,pref,look,tick,start,heim,startFilm,wear,wehen,DAY,KARTE,save,get p(){return p},set p(v){p=v},get mode(){return mode},get fin(){return fin},get crash(){return crash},get film(){return film},get last(){return last},get prog(){return prog},get rival(){return rival},set rival(v){rival=v},bot,setCamH:v=>{camH=v;camY=null},setTurn:v=>{turn=v}};
+if(location.hostname==='localhost')window.spiel={FEHLT,makeRacer,pose,home,foam,bits,blob,inside,FOAM,fmt,set zeit(v){time=v},get ich(){return me.g},S,T,K,scene,cam,rend,welt,board,inp,pref,look,tick,start,heim,startFilm,wear,wehen,DAY,KARTE,save,get p(){return p},set p(v){p=v},get mode(){return mode},get fin(){return fin},get crash(){return crash},get film(){return film},get last(){return last},get prog(){return prog},get rival(){return rival},set rival(v){rival=v},bot,setCamH:v=>{camH=v;camY=null},setTurn:v=>{turn=v}};
 send();requestAnimationFrame(t=>{prev=t;frame(t)});

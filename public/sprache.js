@@ -10,7 +10,7 @@ const W={
 'Heute entdeckt: {0} von {1}':'Found today: {0} of {1}','Flip':'Flip','Frontflip':'Front flip','Frontflip mit Schraube':'Front full','Doppel-Frontflip':'Double front','Superman':'Superman','Backflip':'Backflip','Backflip mit Schraube':'Back full','Doppel-Backflip':'Double back','Kickflip':'Kickflip','Verdreht!':'Botched it!','▲ Sprung':'▲ Jump','▲ ▼ Flip':'▲ ▼ Flip','{0} s':'{0} s','Morgen: {0}':'Tomorrow: {0}',
 /* Ergebnis */
 'Neuer Bestlauf!':'New best run!','Bauchlandung!':'Belly landing!','{0} hat Feierabend!':'{0} is off the clock!','Feierabend!':'Off the clock!',
-'Ab zweieinhalb Minuten zählt die Zeit nicht mehr.':'Runs over two and a half minutes don’t count.','{0} ist noch im Büro.':'{0} is still at the office.','{0} war {1} s früher da.':'{0} got home {1} s earlier.','Schlag den Praktikanten, dann zählt der Tag für Belohnungen.':'Beat the intern and today counts toward rewards.',
+'Ab zwei Minuten zählt die Zeit nicht mehr.':'Runs over two minutes don’t count.','{0} ist noch im Büro.':'{0} is still at the office.','{0} war {1} s früher da.':'{0} got home {1} s earlier.','Schlag den Praktikanten, dann zählt der Tag für Belohnungen.':'Beat the intern and today counts toward rewards.',
 'Platz heute':'Today’s rank','Bestzeit heute':'Today’s best','noch offen':'not yet','Spitze':'Top speed','Unterwegs':'On the way','Orte entdeckt':'Places found','{0} von {1}':'{0} of {1}','{0} Trick':'{0} trick','{0} Tricks':'{0} tricks','{0} Sturz':'{0} crash','{0} Stürze':'{0} crashes',
 'Meine Bestzeit':'My best run','lädt …':'loading …','gerade nicht verfügbar':'not available right now',
 /* Bestenliste */

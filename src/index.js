@@ -1,6 +1,6 @@
 // Server für das Spiel: prüft Läufe, führt Bestenliste und Serien. Läuft als Cloudflare Worker mit D1-Datenbank.
 import * as S from '../public/sim.js';
-import {wahl, zaehlt, botNr, KARTEN} from '../public/karten.js';
+import {wahl, zaehlt, botNr, KARTEN, FASSUNG} from '../public/karten.js';
 import {LADEN} from './karten.js';
 import {OPT, LK, owns} from '../public/items.js';
 import {SEITE} from '../public/sprache.js';
@@ -56,15 +56,19 @@ const cleanLook = (look, prog) => LK.map((k, i) => { const n = Array.isArray(loo
 const karteVon = (wunsch, day) => { const k = wahl(wunsch, day); return zaehlt(k, day) ? k : wahl('', day); };
 const botOf = (plan, day) => plan.BOTS[botNr(day, plan.BOTS.length)][1];
 const tops = new Map();
+// In der Datenbank hängt an der Karte die Fassung der Physik, damit alte Läufe nicht gegen neue antreten
+const db = karte => karte + '~' + FASSUNG;
+// Für die Verwaltung: aktuelle Läufe heißen dort schlicht wie die Karte, ältere „karte~1“
+const lesbar = k => k.endsWith('~' + FASSUNG) ? k.slice(0, -String(FASSUNG).length - 1) : k.includes('~') ? k : k + '~1', roh = k => k.endsWith('~1') ? k.slice(0, -2) : k.includes('~') ? k : db(k);
 async function top(env, day, karte) {
   const id = day + karte, c = tops.get(id); if (c && Date.now() - c.at < 5000) return c.v;
   const [a, b] = await env.DB.batch([
-    env.DB.prepare('SELECT r.player id, r.t, p.name, p.look FROM laeufe r JOIN players p ON p.id=r.player WHERE r.day=? AND r.karte=? AND r.hidden=0 ORDER BY r.t, r.at LIMIT 50').bind(day, karte),
-    env.DB.prepare('SELECT tries, home FROM zahlen WHERE day=? AND karte=?').bind(day, karte)]);
+    env.DB.prepare('SELECT r.player id, r.t, p.name, p.look FROM laeufe r JOIN players p ON p.id=r.player WHERE r.day=? AND r.karte=? AND r.hidden=0 ORDER BY r.t, r.at LIMIT 50').bind(day, db(karte)),
+    env.DB.prepare('SELECT tries, home FROM zahlen WHERE day=? AND karte=?').bind(day, db(karte))]);
   const v = {day, karte, bot: botOf(await LADEN[karte](), day), top: a.results.map(r => ({...r, look: list(r.look)})), tries: b.results[0]?.tries || 0, home: b.results[0]?.home || 0};
   if (tops.size > 60) tops.clear(); tops.set(id, {at: Date.now(), v}); return v;
 }
-const bump = (env, day, karte, tries, home) => env.DB.prepare('INSERT INTO zahlen(day,karte,tries,home) VALUES(?1,?2,?3,?4) ON CONFLICT(day,karte) DO UPDATE SET tries=tries+?3, home=home+?4').bind(day, karte, tries, home);
+const bump = (env, day, karte, tries, home) => env.DB.prepare('INSERT INTO zahlen(day,karte,tries,home) VALUES(?1,?2,?3,?4) ON CONFLICT(day,karte) DO UPDATE SET tries=tries+?3, home=home+?4').bind(day, db(karte), tries, home);
 const count = n => Math.max(0, Math.min(60, Math.floor(+n) || 0));
 
 /* ---------- Ein Lauf kommt an ---------- */
@@ -80,15 +84,15 @@ async function submit(env, p, body) {
   const found = new Set(p.wday === day ? p.wlist.split(',').filter(Boolean) : []); for (const w of run.ways) found.add(karte + '.' + w);
   p.days = JSON.stringify(days); p.best = Math.max(p.best, longest(days)); p.lasthash = hash; p.wday = day; p.wlist = [...found].join(',');
   if (fresh && sieg) p.boss = Math.min(999, p.boss + [...run.gone].filter(i => plan.PROP[i].k === 'boss').length);
-  const old = await env.DB.prepare('SELECT t FROM laeufe WHERE day=? AND karte=? AND player=?').bind(day, karte, p.id).first();
+  const old = await env.DB.prepare('SELECT t FROM laeufe WHERE day=? AND karte=? AND player=?').bind(day, db(karte), p.id).first();
   if (sieg) p.bot = 1;
   if ((sieg || old && old.t < botOf(plan, day)) && Object.keys(plan.PLACE).every(w => found.has(karte + '.' + w))) p.ways = 1;
   const tasks = [env.DB.prepare('UPDATE players SET days=?,best=?,lasthash=?,wday=?,wlist=?,boss=?,bot=?,ways=?,seen=? WHERE id=?').bind(p.days, p.best, p.lasthash, p.wday, p.wlist, p.boss, p.bot, p.ways, n.day, p.id)];
   if (done && (!old || run.t < old.t - 1e-9)) {
     // Protokolle sind für Geister einsehbar. Wer eins kopiert und als seins einreicht, fliegt hier auf. Das gilt auch für die Fahrten vom Bot
-    const near = await env.DB.prepare('SELECT log FROM laeufe WHERE day=? AND karte=? AND player<>? AND t BETWEEN ? AND ? LIMIT 25').bind(day, karte, p.id, run.t - .2, run.t + .2).all();
+    const near = await env.DB.prepare('SELECT log FROM laeufe WHERE day=? AND karte=? AND player<>? AND t BETWEEN ? AND ? LIMIT 25').bind(day, db(karte), p.id, run.t - .2, run.t + .2).all();
     if ([...near.results.map(r => r.log), ...plan.BOTS.filter(b => Math.abs(b[1] - run.t) < .2).map(b => b[0])].some(l => l && S.alike(l, body.log) > .96)) throw new Stop(422, 'kopie');
-    tasks.push(env.DB.prepare('INSERT INTO laeufe(day,karte,player,t,log,hidden,at) VALUES(?1,?2,?3,?4,?5,?6,?7) ON CONFLICT(day,karte,player) DO UPDATE SET t=?4, log=?5, at=?7').bind(day, karte, p.id, run.t, body.log, p.banned ? 1 : 0, Date.now()));
+    tasks.push(env.DB.prepare('INSERT INTO laeufe(day,karte,player,t,log,hidden,at) VALUES(?1,?2,?3,?4,?5,?6,?7) ON CONFLICT(day,karte,player) DO UPDATE SET t=?4, log=?5, at=?7').bind(day, db(karte), p.id, run.t, body.log, p.banned ? 1 : 0, Date.now()));
     tops.delete(day + karte);
   }
   tasks.push(bump(env, day, karte, count(body.tries), done && !old ? 1 : 0));
@@ -96,8 +100,8 @@ async function submit(env, p, body) {
   return {me: me(p), t: done ? run.t : null, ...await rank(env, day, karte, p.id)};
 }
 async function rank(env, day, karte, id) {
-  const r = await env.DB.prepare('SELECT t FROM laeufe WHERE day=? AND karte=? AND player=?').bind(day, karte, id).first(); if (!r) return {rank: null};
-  const n = await env.DB.prepare('SELECT COUNT(*) n FROM laeufe WHERE day=? AND karte=? AND hidden=0 AND t<?').bind(day, karte, r.t - 1e-9).first();
+  const r = await env.DB.prepare('SELECT t FROM laeufe WHERE day=? AND karte=? AND player=?').bind(day, db(karte), id).first(); if (!r) return {rank: null};
+  const n = await env.DB.prepare('SELECT COUNT(*) n FROM laeufe WHERE day=? AND karte=? AND hidden=0 AND t<?').bind(day, db(karte), r.t - 1e-9).first();
   return {rank: n.n + 1, mine: r.t};
 }
 
@@ -121,9 +125,10 @@ async function admin(req, env, url) {
   if (req.method === 'GET') { const day = +url.searchParams.get('day') || now(env).day;
     const r = await env.DB.prepare('SELECT r.player id, r.karte, r.t, r.hidden, p.name, p.banned FROM laeufe r JOIN players p ON p.id=r.player WHERE r.day=? ORDER BY r.karte, r.t LIMIT 300').bind(day).all();
     const s = await env.DB.prepare('SELECT * FROM zahlen ORDER BY day DESC, karte LIMIT 40').all();
+    for (const r2 of [...r.results, ...s.results]) r2.karte = lesbar(r2.karte);
     const m = await env.DB.prepare('SELECT * FROM post ORDER BY at DESC LIMIT 100').all(); return json({day, runs: r.results, stats: s.results, post: m.results}); }
   const {id, day, karte, was} = await body(req), q = {
-    verstecken: ['UPDATE laeufe SET hidden=1 WHERE player=?1 AND day=?2 AND karte=?3', id, day, karte ?? ''], zeigen: ['UPDATE laeufe SET hidden=0 WHERE player=?1 AND day=?2 AND karte=?3', id, day, karte ?? ''],
+    verstecken: ['UPDATE laeufe SET hidden=1 WHERE player=?1 AND day=?2 AND karte=?3', id, day, roh(String(karte ?? ''))], zeigen: ['UPDATE laeufe SET hidden=0 WHERE player=?1 AND day=?2 AND karte=?3', id, day, roh(String(karte ?? ''))],
     name: ["UPDATE players SET name='' WHERE id=?1", id], sperren: ['UPDATE players SET banned=1 WHERE id=?1', id], entsperren: ['UPDATE players SET banned=0 WHERE id=?1', id], erledigt: ['DELETE FROM post WHERE id=?1', id]}[was];
   if (!q) throw new Stop(400, 'unbekannt');
   await env.DB.prepare(q[0]).bind(...q.slice(1)).run(); if (was === 'sperren') await env.DB.prepare('UPDATE laeufe SET hidden=1 WHERE player=?').bind(id).run();
@@ -154,7 +159,7 @@ async function api(req, env) {
   if (path === 'GET /day') { const n = now(env), k = karte(n.day), p = await who(req, env); return json({left: n.left, ...await top(env, n.day, k), me: p ? me(p) : null, ...(p ? await rank(env, n.day, k, p.id) : {})}); }
   if (path === 'GET /yesterday') { const day = before(now(env).day); return json(await top(env, day, karte(day))); }
   if (path === 'GET /log') { const day = now(env).day;
-    const r = await env.DB.prepare('SELECT log,t FROM laeufe WHERE day=? AND karte=? AND player=? AND hidden=0').bind(day, karte(day), url.searchParams.get('id') || '').first(); if (!r?.log) throw new Stop(404, 'weg'); return json(r); }
+    const r = await env.DB.prepare('SELECT log,t FROM laeufe WHERE day=? AND karte=? AND player=? AND hidden=0').bind(day, db(karte(day)), url.searchParams.get('id') || '').first(); if (!r?.log) throw new Stop(404, 'weg'); return json(r); }
   if (path === 'POST /tries') { await calm(env, 'NEW', 'tries' + ip); const b = await body(req), day = now(env).day; await bump(env, day, karteVon(b.karte || '', day), count(b.n), 0).run(); return json({ok: true}); }
   if (path === 'POST /kontakt') { await calm(env, 'POST', ip); await contact(env, await body(req)); return json({ok: true}); }
   if (path === 'POST /player') { await calm(env, 'NEW', ip); const b = await body(req), code = random(16), id = random(10), look = JSON.stringify(cleanLook(b.look, {max: 0, boss: 0, bot: 0, ways: 0})), name = cleanName(b.name);
