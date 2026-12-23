@@ -13,7 +13,7 @@ import * as T from './three.module.min.js';
 const $=i=>document.getElementById(i);
 // Spieltempo: 1 = so schnell, wie die Physik rechnet. Gerechnet und gespeichert wird immer in Physik-Sekunden, dadurch bleiben alte Läufe und Bestenlisten gültig.
 // Angezeigt werden echte Sekunden (fmt) und das wirklich gefahrene Tempo (kmh)
-let TEMPO=.9;const roh=z=>EN?z.toFixed(2):z.toFixed(2).replace('.',','),fmt=z=>roh(z/TEMPO),kmh=v=>Math.round(v*3.6*TEMPO);
+let TEMPO=.8;const roh=z=>EN?z.toFixed(2):z.toFixed(2).replace('.',','),fmt=z=>roh(z/TEMPO),kmh=v=>Math.round(v*3.6*TEMPO);
 const QUER=matchMedia('(orientation:landscape) and (max-height:520px)'); // Handy quer
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const coarse=matchMedia('(pointer:coarse)').matches;
@@ -164,7 +164,7 @@ function goHome(real){const a=fin.t;slow=calm?1:home.slow(fin,a);fin.t+=real*slo
   const f=home.cam(fin,fin.t,innerHeight>innerWidth,eye,tgt,QUER.matches),sh=calm?0:shake*.08;eye.x+=rnd(sh);eye.y+=rnd(sh);cam.position.copy(eye);cam.up.set(0,1,0);cam.lookAt(tgt);F=f;cam.fov=f;cam.updateProjectionMatrix()}
 function results(){const opp=rival?rival.name:t('Der Praktikant'),ot=rival?rival.run.t:bot.t,d=last.t-ot,n=(a,e,m)=>t(a===1?e:m,a);
   $('etitle').textContent=last.best&&last.old!==null?t('Neuer Bestlauf!'):last.flug?t('Bauchlandung!'):look.name?t('{0} hat Feierabend!',look.name):t('Feierabend!');$('ebig').textContent=t('{0} s',fmt(last.t));
-  $('etext').textContent=!last.zaehlt?t('Nach gut zwei Minuten zählt die Zeit nicht mehr.'):(d<0?t('{0} ist noch im Büro.',opp):t('{0} war {1} s früher da.',opp,fmt(d)))+(sieg()?'':' '+t('Schlag den Praktikanten, dann zählt der Tag für Belohnungen.'));
+  $('etext').textContent=!last.zaehlt?t('Ab zweieinhalb Minuten zählt die Zeit nicht mehr.'):(d<0?t('{0} ist noch im Büro.',opp):t('{0} war {1} s früher da.',opp,fmt(d)))+(sieg()?'':' '+t('Schlag den Praktikanten, dann zählt der Tag für Belohnungen.'));
   const L=[[t('Platz heute'),''],[t('Bestzeit heute'),save.best===null?t('noch offen'):t('{0} s',fmt(save.best))],[t('Spitze'),kmh(spitze)+' km/h'],[t('Unterwegs'),n(last.tricks,'{0} Trick','{0} Tricks')+', '+n(last.crashes,'{0} Sturz','{0} Stürze')],[t('Orte entdeckt'),t('{0} von {1}',save.ways.length,S.IDS.length)]];
   $('elist').replaceChildren(...L.flatMap(([a,b],i)=>{const t=document.createElement('dt'),d=document.createElement('dd');t.textContent=a;d.textContent=b;if(!i)d.id='rank';return[t,d]}));
   $('sign').hidden=!(!look.name&&save.up);$('nick2').value='';show('end');uebersicht($('eplan'),last.rec);$('end').classList.add('lock');setTimeout(()=>$('end').classList.remove('lock'),380);drawRank();drawNews();eng()}

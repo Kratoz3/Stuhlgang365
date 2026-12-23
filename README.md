@@ -67,4 +67,4 @@ Jeder Lauf kommt als Protokoll der Lenkbewegungen an und wird nachgefahren. Es z
 
 ## Spieltempo
 
-`TEMPO` in `public/game.js` (zurzeit 0.9) bestimmt, wie schnell die Physik-Uhr läuft. Physik, Protokolle und Datenbank rechnen unverändert in Physik-Sekunden, nur die Anzeige rechnet in echte Sekunden und echtes Tempo um. Deshalb bleiben alte Läufe, Bots und Bestenlisten gültig, wenn man den Wert ändert.
+`TEMPO` in `public/game.js` (zurzeit 0.8) bestimmt, wie schnell die Physik-Uhr läuft. Physik, Protokolle und Datenbank rechnen unverändert in Physik-Sekunden, nur die Anzeige rechnet in echte Sekunden und echtes Tempo um. Deshalb bleiben alte Läufe, Bots und Bestenlisten gültig, wenn man den Wert ändert.
