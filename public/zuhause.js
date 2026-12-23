@@ -86,9 +86,9 @@ export function zuhause(K,ort,garten={}){
   // Couch: rutscht vom Aufprall nach hinten, kippt auf die Hinterbeine und kracht zurück
   const RUTSCH=.85,kippen=k=>k<=0?0:k<.44?THETA*Math.sin(k/.44*Math.PI/2):k<KIPP?THETA*(1-((k-.44)/(KIPP-.44))**2):k<KIPP+.2?.05*Math.sin((k-KIPP)/.2*Math.PI):0;
   const federn=k=>(k<0?0:Math.exp(-6*k)*Math.cos(19*k))+(k<KIPP?0:.8*Math.exp(-6*(k-KIPP))*Math.cos(20*(k-KIPP)));
-  function begin(r,o){r.doll||=puppe(K,r);const sp=Math.max(26,o.v*.98);return{r,o,sp,door:(HS-1-o.s)/sp,get land(){return this.door+FLUG},get rumms(){return this.land+KIPP},get beer(){return this.land+FANG},p:new V,mund:new V}}
+  function begin(r,o){if(o.rag)return beginRag(r,o);r.doll||=puppe(K,r);const sp=Math.max(26,o.v*.98);return{r,o,sp,door:(HS-1-o.s)/sp,get land(){return this.door+FLUG},get rumms(){return this.land+KIPP},get beer(){return this.land+FANG},p:new V,mund:new V}}
   // Zeitlupe vom Türkrachen bis zum Aufprall, danach echtes Tempo, damit es richtig scheppert
-  const slow=(f,t)=>t<f.door-.02||t>f.land+.03?1:t<f.door+.12?.3:t<f.land-.16?.5:.34;
+  const slow=(f,t)=>f.flug?(t<f.door-.02||t>f.land+.12?1:.38):t<f.door-.02||t>f.land+.03?1:t<f.door+.12?.3:t<f.land-.16?.5:.34;
   const hop=(k,T0,h,a=0)=>k<a||k>a+T0?0:4*h*((k-a)/T0)*(1-(k-a)/T0),teil=(k,a,b)=>clamp((k-a)/(b-a),0,1);
   function moebel(k,t){const cs=SO+(k<0?0:RUTSCH*(1-Math.exp(-7*k))),th=kippen(k),bed=federn(k),z=k-KIPP;
     put(couch,cs+.45*(1-Math.cos(th)),0,.45*Math.sin(th),Math.PI,-th);sofa.rotation.x=bed*.03;seat[1].position.y=.55-bed*.17;for(const i of[0,2])seat[i].position.y=.55+Math.max(0,bed)*.1;
@@ -102,7 +102,7 @@ export function zuhause(K,ort,garten={}){
     // Lampe pendelt, sobald die Füße sie erwischt haben
     const p=k+FLUG*.42;P(HS+4.7,.25,y0+TOP,lampe.position);lampe.rotation.set(0,at(),0,'YXZ');lampe.rotateX(p>0&&t!==undefined?-1.05*Math.exp(-.55*p)*Math.sin(4.3*p):0);
     return{cs,th,bed}}
-  function step(f,t){const {r,o}=f,d=r.doll,c=t-f.door,k=t-f.land,{cs,th,bed}=moebel(k,t);
+  function step(f,t){if(f.flug)return stepRag(f,t);const {r,o}=f,d=r.doll,c=t-f.door,k=t-f.land,{cs,th,bed}=moebel(k,t);
     door.visible=t<f.door+.02;broken.visible=!door.visible;f.drink=0;
     if(t<f.door){ // noch auf dem Stuhl unterwegs zur Haustür
       if(d.live){d.off();r.chair.position.set(0,0,0);r.chair.rotation.set(0,0,0)}
@@ -134,20 +134,53 @@ export function zuhause(K,ort,garten={}){
     if(z<=0||!h){f.mund.copy(beer.position);return}const u=clamp(z/TF,0,1);w3.copy(h).addScaledVector(auf,-GRIFF);
     if(u<1){beer.position.lerp(w3,u);beer.position.y+=4*(G*TF*TF/8)*u*(1-u);QQ.setFromUnitVectors(v.set(0,1,0),auf);beer.quaternion.slerpQuaternions(beer.quaternion.clone(),QQ,sm(u));beer.rotateX(12.566*u)}else{beer.position.copy(w3);beer.quaternion.setFromUnitVectors(v.set(0,1,0),auf)}
     f.mund.copy(beer.position).add(v.set(0,HALS,0).applyQuaternion(beer.quaternion))}
-  const EV=[['tür',f=>f.door],['salto',f=>f.door+FLUG*.3],['salto',f=>f.door+FLUG*.56],['couch',f=>f.land],['rumms',f=>f.rumms],['bier',f=>f.beer]],events=(f,a,b)=>EV.filter(([,g])=>a<g(f)&&b>=g(f)).map(e=>e[0]);
+  /* ----- Zweites Finale: Er kommt ohne Stuhl. Kopfüber durch die Tür, Bauchrutscher über den Teppich, Kopf an den Hocker, und da bleibt er dann liegen ----- */
+  // Haltungen liegen um das Becken herum: y zeigt zum Kopf, z nach vorn
+  const BAUCH=pose([[.25,.46,-.14],[-.25,.46,-.14],[.14,-.02,-.12],[-.14,-.02,-.12],[0,.74,-.26],[.36,.68,-.1],[-.36,.68,-.1],[.28,.94,-.08],[-.28,.94,-.08],[.18,-.64,-.12],[-.18,-.64,-.12],[.24,-1.06,-.3],[-.24,-1.06,-.22]]),
+    LIEGE=pose([[.25,.46,.4],[-.25,.46,.4],[.14,0,.16],[-.14,0,.16],[0,.72,.62],[.5,.6,.5],[-.46,.24,.24],[.24,.78,.46],[-.62,.04,.4],[.18,-.5,.52],[-.16,-.46,.58],[.2,-.8,.12],[.2,-.86,.7]]);
+  const FALL=.31,BONK=1.12,PROST=BONK+1.42,sN=HS+3.1,sB=HS+5.45,sL=HS+6.05,vor=new V;
+  function beginRag(r,o){r.doll||=puppe(K,r);const c0=o.rag.reduce((a,q)=>a.add(q),new V).multiplyScalar(1/o.rag.length),sp=Math.max(24,o.v),f={r,o,sp,flug:true,c0,s0:c0.x-X0,x0:c0.z-Z0,h0:c0.y-y0,p:c0.clone(),mund:new V};f.door=Math.max(.35,(HS-.6-f.s0)/sp);f.land=f.door+FALL;f.bonk=f.door+BONK;f.beer=f.door+PROST;return f}
+  function stepRag(f,t){const {r,o}=f,d=r.doll,c=t-f.door,b=c-BONK;moebel(-9);f.drink=0;door.visible=c<.02;broken.visible=!door.visible;if(!d.live){d.on();d.root.position.set(0,0,0)}
+    // Hocker bekommt einen Stoß, die Katze flüchtet und macht es sich danach auf seinem Bauch bequem
+    put(pouf,SO-1.05+.2*sm(teil(b,0,.3)),0,hop(b,.26,.16),0,b>0&&b<.26?-Math.sin(b/.26*Math.PI)*.25:0);put(table,SO+.2,-1.95,0,0,0,b>0&&b<.6?Math.sin(b*24)*.13*(1-b/.6):0);
+    {const u=teil(b,.02,.5),w=teil(b,1.75,2.3),atm=Math.sin(t*2.1)*.012;put(cat,lerp(lerp(SO-.1,SO+.1,u),sL+.16,w),lerp(lerp(.78,1.02,u),0,w),lerp(lerp(.66,1,u),.36+atm,w)+hop(b,.48,.7,.02)+hop(b,.55,.5,1.75),Math.PI+u*6.283,0)}
+    // Der Stuhl kommt nach, ganz gemütlich
+    const w=teil(c,2.5,4.3),e=1-(1-w)**2;r.chair.visible=w>0;r.piv.rotation.set(0,0,0);r.chair.rotation.set(0,0,0);r.chair.position.set(0,0,0);P(lerp(HS-2,HS+6.5,e),-1.95*sm(e*1.25-.2),y0+.06,r.g.position);r.g.rotation.set(0,at()+e*7.2,0,'YXZ');
+    let s,x=0,h,phi=Math.PI/2,tau=0;
+    if(c<0){const u=t/f.door;s=lerp(f.s0,HS-.6,u);x=f.x0*(1-sm(u*1.05));h=Math.max(.75,lerp(f.h0,1.35,u)+3.2*u*(1-u));phi=Math.PI/2+6.283*(u-1);pts.forEach((q,i)=>q.copy(BAUCH[i]));for(const [i,g] of[[WL,0],[WR,2],[FL,1],[FR,3.4]]){pts[i].z+=Math.sin(t*19+g)*.3;pts[i].x+=Math.cos(t*17+g)*.18}strecken()}
+    else if(b<0){const u=teil(c,0,FALL),q=c<FALL?0:1-(1-teil(c,FALL,BONK))**2;s=c<FALL?lerp(HS-.6,sN,u):lerp(sN,sB,q);h=Math.max(.1,1.35-G*c*c/2)+hop(c,.2,.16,FALL);phi=Math.PI/2+.12*Math.sin(u*Math.PI);pts.forEach((p,i)=>p.copy(BAUCH[i]));
+      const z=c>FALL?1-q*.6:.5;pts[FL].z-=(.35+.2*Math.sin(t*24))*z;pts[FR].z-=(.35-.2*Math.sin(t*24))*z;strecken()}
+    else{ // Kopf angestoßen, rollt sich auf den Rücken, nimmt den Hocker als Kissen
+      const u=sm(teil(b,.34,.95));s=lerp(sB,sL,u)-hop(b,.24,.1);h=.1+hop(b,.6,.24,.34);tau=Math.PI*u;pts.forEach((p,i)=>p.lerpVectors(BAUCH[i],LIEGE[i],u));pts[HD].z-=hop(b,.3,.22);
+      const greif=sm(teil(b,.8,1.05))*(1-sm(teil(b,1.1,1.36))),k=c-PROST,q=(k-1.7)%4.4,dr=k>1.7?sm(q/.5)*(1-sm((q-1.5)/.5)):0;
+      mixv(ER,-.5,.2,.2,greif);mixv(WR,-.74,.06,.06,greif);mixv(ER,-.46,.42,.66,dr);mixv(WR,-.12,.5,.95,dr);f.drink=dr;if(u===1){pts[FR].z+=Math.sin(t*3)*.05;pts[FR].x+=Math.cos(t*3)*.04}strecken()}
+    M.makeRotationY(at()).setPosition(P(s,x,y0+h,v)).multiply(M2.makeRotationX(phi)).multiply(M2.makeRotationY(tau));pts.forEach(q=>q.applyMatrix4(M));
+    if(c<0&&t<.3){const u=sm(t/.3);P(s,x,y0+h,vor).sub(f.c0);pts.forEach((q,i)=>q.lerp(v.copy(o.rag[i]).add(vor),1-u));strecken()}
+    d.set(pts);hand.copy(pts[WR]);P(s,x,y0+h+.12,f.p);f.s=s;f.x=x;f.y=y0+h;
+    // Die Flasche kippt vom Tisch, kullert zu ihm und wird gegriffen
+    korken.visible=c<PROST;const S0=SO+.05,xT=-1.58,fa=.24,tf=teil(b,.3,.3+fa),ro=teil(b,.3+fa,1.05);
+    if(b<.3){P(SO+.2,-1.95+.37*teil(b,0,.3),y0+.63,beer.position);beer.rotation.set(0,2.4,b>0?Math.sin(b*30)*.2:0)}
+    else if(b<1.05){const y=lerp(.63,.11,tf*tf)+hop(b,.2,.1,.3+fa),e=1-(1-ro)**1.6;P(lerp(lerp(SO+.2,S0,tf),sL-.1,e),lerp(lerp(xT,-1.4,tf),-.86,e),y0+y,beer.position);QQ.setFromUnitVectors(v.set(0,1,0),w3.set(1,0,0));beer.quaternion.identity().slerp(QQ,tf);beer.rotateY(-e*14);beer.position.x-=.2*tf}
+    else{const u=sm(teil(b,1.05,1.3));auf.set(.1,1,.05);if(f.drink){v.set(0,.62,.72).applyMatrix4(M);w3.subVectors(v,hand).normalize();auf.lerp(w3,f.drink)}auf.normalize();w3.set(1,0,0).lerp(auf,u).normalize();beer.quaternion.setFromUnitVectors(v.set(0,1,0),w3);v.copy(hand).addScaledVector(w3,-GRIFF);P(sL-.1,-.86,y0+.11,beer.position);beer.position.x-=.2;beer.position.lerp(v,u)}
+    f.mund.copy(beer.position).add(v.set(0,HALS,0).applyQuaternion(beer.quaternion));
+    for(const [q,fn] of r.mov)fn(q,t*(b>0?.35:1),c<FALL);return f}
+  const WEGR=[[0,HS+3.3,3.4,1.1],[FALL,HS+4.4,3.5,.95],[BONK,HS+4.7,3.1,1.05],[PROST-.3,HS+4.3,2.5,1.45],[PROST+1,HS+4.35,1.9,1.6]],EVR=[['tür',f=>f.door],['platsch',f=>f.land],['bonk',f=>f.bonk],['rollt',f=>f.bonk+.54],['bier',f=>f.beer]];
+  function camRag(f,t,port,out,tgt){const c=t-f.door;let i=1;while(i<WEGR.length-1&&c>WEGR[i][0])i++;const A=WEGR[i-1],B=WEGR[i],g=sm((c-A[0])/(B[0]-A[0])),n=sm((c-BONK)/1.4);P(lerp(A[1],B[1],g),lerp(A[2],B[2],g),y0+lerp(A[3],B[3],g),out);tgt.copy(f.p);if(c<0)P(HS,0,y0+1.25,tgt);else tgt.y+=lerp(.25,.3,n);return lerp(port?72:54,port?64:48,n)}
+  const EV=[['tür',f=>f.door],['salto',f=>f.door+FLUG*.3],['salto',f=>f.door+FLUG*.56],['couch',f=>f.land],['rumms',f=>f.rumms],['bier',f=>f.beer]],events=(f,a,b)=>(f.flug?EVR:EV).filter(([,g])=>a<g(f)&&b>=g(f)).map(e=>e[0]);
   // Splitter, Federn und Bierschaum zu den Ereignissen; q = {foam, bits, rnd}
   function fx(e,f,{foam,bits,rnd}){const fw=new V(Math.sin(at(ch,HS)),0,Math.cos(at(ch,HS))),ab=n=>(rnd(1)+1)/2*n;
     if(e==='tür')for(let i=0;i<56;i++)bits.add(P(HS+.3,rnd(1),y0+.3+ab(2.2)),fw.clone().multiplyScalar(3+ab(9)).add(new V(rnd(3),ab(4),rnd(3))),1.3,.08+ab(.2),.1,10,['#8f3b2a','#a84a36','#c98b52'][i%3]);
     if(e==='couch')for(let i=0;i<46;i++)bits.add(f.p.clone().add(new V(rnd(1),rnd(.3),rnd(1))),new V(rnd(3.4),1.5+ab(3.6),rnd(3.4)),1.5+ab(1),.12,.1,4.5,['#ffffff','#fff6e0','#ffe9a8'][i%3]);
+    if(e==='platsch'||e==='bonk')for(let i=0;i<26;i++){const a=i*.5;(e==='bonk'?bits:foam).add(f.p.clone().add(new V(e==='bonk'?.7:0,.05,0)),new V(Math.cos(a)*(1+ab(3)),.6+ab(e==='bonk'?3:1),Math.sin(a)*(1+ab(3))),.5+ab(.5),.1,e==='bonk'?.06:.34,e==='bonk'?6:-.4,['#efe2cb','#fff6e0','#ffd23f'][i%(e==='bonk'?3:2)])}
     if(e==='rumms'){for(let i=0;i<34;i++){const a=i*.37;foam.add(P(SO+RUTSCH+Math.cos(a)*.7,Math.sin(a)*1.5,y0+.1),new V(Math.sin(a)*(2+ab(2)),.5+ab(1),-Math.cos(a)*(2+ab(2))),.5+ab(.4),.1,.42,-.6,['#efe2cb','#e2cfb0'][i&1])}for(let i=0;i<22;i++)bits.add(P(SO+RUTSCH+rnd(.5),rnd(1.1),y0+1),new V(rnd(3),2+ab(3.4),rnd(3)),1.6+ab(1),.12,.1,4.5,['#ffffff','#fff6e0'][i&1])}
     if(e==='bier'){for(let i=0;i<30;i++)foam.add(f.mund.clone(),new V(rnd(.8),2.4+ab(2.6),rnd(.8)),.45+ab(.3),.05,.15,8);bits.add(f.mund.clone(),new V(1.4,5.4,1),1.2,.13,.12,12,'#f3c23c')}}
   // Kamera ab der Haustür: Flug von der Seite, damit man die Saltos sieht, dann die kippende Couch, dann nah heran. Danach abwechselnd von vorn und über die Schulter zum Fernseher
   const WEG=[[0,HS+3.6,3.5,1.15],[FLUG*.55,HS+4.4,3.95,1.35],[FLUG,HS+5.5,3.7,1.4],[FLUG+KIPP*.5,SO-1.9,3.5,1.35],[FLUG+KIPP+.2,SO-2.1,2.9,1.35],[FLUG+FANG+.7,SO-1.95,1.35,1.5]],Cc={s:SO+3.25,x:.3,h:1.95},look=new V,ruhig=new V;
-  function cam(f,t,port,out,tgt,front=false){const c=t-f.door,k=t-f.land,z=Math.max(0,k-FANG-.2),near=sm((k-KIPP-.1)/1.2),per=11,q=Math.max(0,z-3.6)%per,b=front?0:q<1.8?sm(q/1.8):q<per-3.8?1:1-sm((q-per+3.8)/1.8);
+  function cam(f,t,port,out,tgt,front=false){if(f.flug)return camRag(f,t,port,out,tgt);const c=t-f.door,k=t-f.land,z=Math.max(0,k-FANG-.2),near=sm((k-KIPP-.1)/1.2),per=11,q=Math.max(0,z-3.6)%per,b=front?0:q<1.8?sm(q/1.8):q<per-3.8?1:1-sm((q-per+3.8)/1.8);
     let i=1;while(i<WEG.length-1&&c>WEG[i][0])i++;const A=WEG[i-1],B=WEG[i],g=sm((c-A[0])/(B[0]-A[0])),s0=lerp(lerp(A[1],B[1],g),Cc.s,b),x0=lerp(lerp(A[2],B[2],g),Cc.x,b)+Math.sin(b*Math.PI)*2.7,h0=lerp(lerp(A[3],B[3],g),Cc.h,b);P(s0,Math.min(x0,W-.5),y0+h0,out);
     tgt.copy(f.p);if(c<0)P(HS,0,y0+1.25,tgt);else if(k<0)tgt.y=lerp(tgt.y,y0+1.3,.3);else{P(SO+RUTSCH,0,y0+1.02,look);tgt.lerp(look,lerp(.55,1,sm(k*2)));P(SO-1.1,-.85,y0+.95,look);tgt.lerp(look,b)}
     return lerp(port?72:54,port?60:46,near)+b*(port?6:4)}
   const reset=()=>{door.visible=true;broken.visible=false;idle();step0()};
   const still={door:9e9,land:9e9,mund:new V};function step0(){moebel(-9);flasche(still,-9,null)};
   step0();scene.add(teile.s.mesh(K.solid),teile.g.mesh(K.glow));
-  return{HS,SO,FINISH,P,begin,step,cam,slow,events,fx,reset,screen,hand,end(f){f.r.doll.off();f.r.chair.position.set(0,0,0);f.r.chair.rotation.set(0,0,0);f.r.piv.rotation.set(0,0,0)}}}
+  return{HS,SO,FINISH,P,begin,step,cam,slow,events,fx,reset,screen,hand,end(f){f.r.doll.off();f.r.chair.visible=true;f.r.chair.position.set(0,0,0);f.r.chair.rotation.set(0,0,0);f.r.piv.rotation.set(0,0,0)}}}

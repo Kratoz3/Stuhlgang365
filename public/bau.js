@@ -77,6 +77,7 @@ export function bauen(K,bild0,licht){
     // Briefkasten und Namensschild
     f('box',[-1.3,.6,-8.2],[.14,1.2,.14],'#7a4b32');f('box',[-1.3,1.36,-8.2],[.9,.42,.46],'#3f8f86');f('cyl',[-1.3,1.57,-8.2],[.46,.9,.46],'#3f8f86',[0,0,Math.PI/2]);f('box',[-1.1,1.75,-7.93],[.06,.5,.04],'#e02b20');f('box',[-1,1.95,-7.93],[.26,.16,.04],'#e02b20');
     board('Zuhause',X-.68,Y+1.9,Z+9.4,1.12,.42,'#fff6e6','#2a1c2b',EAST);board('365',X-1.76,Y+1.42,Z-8.2,.4,.26,'#3f8f86','#fff6e6',EAST)};
+  for(const o of S.ROUND)if(o.k==='kuebel'){const f=place(o.x,o.z);f('taper',[0,.4,0],[1.3,.84,1.3],'#b9aca0',[Math.PI,0,0]);f('cyl',[0,.8,0],[1.36,.12,1.36],'#cfc3b6');for(let i=0;i<9;i++)f('ball',[Math.cos(i*.7)*.4,.95+i%2*.1,Math.sin(i*.7)*.4],[.36,.32,.36],['#5d8a5a','#f06a8a','#f3c23c'][i%3])}
   const post=(x,z,L)=>{const f=place(x,z),y=gy(x,z);f('cyl',[0,2.2,0],[.2,4.4,.2],'#5b3a26');L.forEach(([t,c],i)=>{board(t,x-.16,y+4.1-i*.72,z,4.4,.62,c||'#f3c23c',c?'#fff6e6':'#2a1c2b',EAST);f('box',[0,4.1-i*.72,0],[.12,.62,4.4],'#c08d1c')})};
   const B={S,K,T,boden,teile,wand,V,mat4,base,R,W,acc,place,flat,board,quad,gy,shade,pick,house,PAL,DRAW,GOODS,human,EAST,WEST,FLAT,LAY,post,ramps,rund,kasten,einfahrt,gelaende,stueck,rgb,scene,rng,lerp,clamp};
   const bild=bild0.bild(B);

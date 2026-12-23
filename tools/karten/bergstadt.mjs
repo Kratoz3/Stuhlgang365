@@ -86,6 +86,8 @@ for(const [x,z] of[[-641,2.6],[nodeX(3)-3,3.4],[nodeX(DOM)+4,-22],[nodeX(8)+2,no
 for(let i=SOLID.length-1;i>=0;i--){const b=SOLID[i];if(b.k!=='auto')continue;SOLID.splice(i,1);const z=(b.z0+b.z1)/2;RAMP.push({...ramp(b.x0,b.x1,b.z0,b.z1,g(b.x0,z)+1.5,g(b.x1,z)+1.5,'x','auto'),y0:Math.min(g(b.x0,z),g(b.x1,z))-1})}
 // Riesenrad und Wegweiser sind fest
 SOLID.push({...box(622.8,625.2,227.6,256.4,31,'rad',2.4)});for(const [x,z] of[[-652,-13],[nodeX(4)-9,13],[nodeX(9)-9,-13],[nodeX(4)-9,nodeZ(8)-11],[nodeX(8)+9,nodeZ(2)+11],[nodeX(19)+2,nodeZ(3)+11],[nodeX(19)+2,nodeZ(7)-11]])ROUND.push({x,z,r:.16,h:4.4,k:'wegweiser'});
+// Zwei Blumenkübel vor der Einfahrt: Wer dagegen fährt, fliegt ohne Stuhl nach Hause
+for(const s of[-1,1])ROUND.push({x:588,z:s*6.2,r:.65,h:.95,k:'kuebel'});
 export const PRUEFEN={ // Routen für den Praktikanten (Bot): erst auf die Reihe, dann hinunter, unten zum Haus
   bots:[4,6,5,3].map(j=>{const z=nodeZ(j),L=[];if(j!==5)L.push([-690,0],[-655,0,10],[nodeX(0),Math.sign(z)*22,12],[nodeX(0),z-Math.sign(z)*16,14],[nodeX(0)+16,z,10]);else L.push([-650,0]);
     for(let i=1;i<=18;i++){if(j===5&&i===DOM){L.push([nodeX(5),-14],[nodeX(5)+14,-34],[nodeX(5)+46,-34],[nodeX(6),-12]);continue}if(j===5&&(i===MARKT||i===TOR)){L.push([nodeX(i),0],[nodeX(i)+31,0]);continue}L.push([nodeX(i),z])}

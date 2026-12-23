@@ -72,8 +72,8 @@ export function crash(K,r,o,v,U){
     if(t>2.1&&t<3.7){R.p[WR].y+=.0052;R.p[ER].y+=.0022;R.p[WR].addScaledVector(side,Math.sin(t*15)*.0016)}};
   // Der Löscher hat noch Druck und saust allein weiter
   const jet=new V,rocket=R=>{const t=env.t;jet.set(0,0,0);for(let i=0;i<8;i++)jet.addScaledVector(R.p[i],i&1?.25:-.25);jet.normalize();if(t<1.9)for(let i=0;i<8;i++)R.p[i].addScaledVector(jet,.0026*(1-t/2.4)).addScaledVector(side,Math.sin(t*9)*.0005)};
-  const w={man,pos:new V,t:0,hit:0,jet:null,
-    tick(dt){acc+=dt;let n=0;while(acc>=H&&n++<14){acc-=H;env.t+=H;env.slide=env.t<1?.045:.09;man.step(env,muscle);c1.step(env);c2.step(env,rocket);c3?.step(env)}if(n>13)acc=0;w.t=env.t;
+  const w={man,ziel:null,pos:new V,t:0,hit:0,jet:null,
+    tick(dt){acc+=dt;let n=0;while(acc>=H&&n++<14){acc-=H;env.t+=H;env.slide=env.t<1?.045:.09;man.step(env,muscle);if(w.ziel){b.set(0,0,0);for(const q of man.p)b.add(q);b.multiplyScalar(-1/man.p.length).add(w.ziel);b.x*=.12;b.z*=.12;b.y*=.05;for(let i=0;i<man.p.length;i++){man.p[i].add(b);man.q[i].add(b)}}c1.step(env);c2.step(env,rocket);c3?.step(env)}if(n>13)acc=0;w.t=env.t;
       w.hit=Math.max(man.hit,c1.hit*.6,c2.hit*.4);for(const q of bodies)q.hit=0;d.set(man.p);c1.show();c2.show();c3?.show();
       w.pos.addVectors(man.p[PL],man.p[SR]).multiplyScalar(.5);
       w.jet=env.t<1.9?{p:c2.p[0].clone().add(c2.p[2]).add(c2.p[4]).add(c2.p[6]).multiplyScalar(.25),v:jet.clone().multiplyScalar(-9)}:null},

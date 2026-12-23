@@ -95,4 +95,6 @@ for(const [x,z] of[[607,5.8],[608.6,-6],[611,6.8]])put('zwerg',x,z,0);for(let i=
 // Der Chef steckt auch im Stau
 for(const [x,z,y] of[[-640,2.6],[-470,7],[-330,2,UY],[-150,-7],[110,14,KY],[300,20],[570,-13]])PROP.push({k:'boss',x,z,r:.55,m:MASS.boss,a:-TAU/4,...(y===undefined?{}:{y})});
 for(const [x,z] of[[-652,-13],[540,29],[540,-29]])ROUND.push({x,z,r:.16,h:4.4,k:'wegweiser'});
+// Zwei Blumenkübel vor der Einfahrt: Wer dagegen fährt, fliegt ohne Stuhl nach Hause
+for(const s of[-1,1])ROUND.push({x:588,z:s*6.2,r:.65,h:.95,k:'kuebel'});
 export const PRUEFEN={bahnen:[7,19.5,-7,108],bots:[7,19.6,-7,-19.6].map(z=>{const L=[[-690,0],[-655,z*.3,10],[-615,z,10]];for(let x=-580;x<=520;x+=40)L.push([x,z]);L.push([556,z*.5,12],[580,0,10],[606,0]);return L})};
