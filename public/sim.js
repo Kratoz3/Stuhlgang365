@@ -15,7 +15,7 @@ export const ramp=(x0,x1,z0,z1,a,b,d='x',k='rampe')=>({x0,x1,z0,z1,a,b,d,k});
 export const rampY=(r,x,z)=>r.a+(r.b-r.a)*(r.d==='x'?clamp((x-r.x0)/(r.x1-r.x0),0,1):clamp((z-r.z0)/(r.z1-r.z0),0,1));
 export const pick=(R,L)=>L[R()*L.length|0];
 // Kleinkram, der einfach wegfliegt. Masse bremst
-export const MASS={stand:.14,basket:.06,pallet:.2,cone:.03,bin:.08,cart2:.12,pyramid:.12,plant:.06,table:.12,scooter:.07,cement:.16,barrow:.12,customer:.1,dixi:.22,box:.1,trolley:.12,sofa:.18,zwerg:.05,koffer:.04,schild:.05,skier:.1,schneemann:.07,boss:.12,schlitten:.05,waesche:.04,lampe:.07,antenne:.04,taube:.02,dreieck:.02,stuhl:.04,grill:.08,kuh:.2,pfosten:.02,bake:.04,schranke:.03,dose:.02,mast:.07};
+export const MASS={stand:.14,basket:.06,pallet:.2,cone:.03,bin:.08,cart2:.12,pyramid:.12,plant:.06,table:.12,scooter:.07,cement:.16,barrow:.12,customer:.1,dixi:.22,box:.1,trolley:.12,sofa:.18,zwerg:.05,koffer:.04,schild:.05,skier:.1,schneemann:.07,boss:.12,schlitten:.05,waesche:.04,lampe:.07,antenne:.04,taube:.02,dreieck:.02,stuhl:.04,grill:.08,kuh:.2,pfosten:.02,bake:.04,schranke:.03,dose:.02,mast:.07,klammer:.02,knuell:.03,zwecke:.03,radier:.05,bonbon:.03,wuerfel2:.05,fussel:.01,maus:.05,knopf:.03,figur:.04,domino:.03,tanne2:.05,steinchen:.03,staub:.01,kruemel:.04};
 export const prop=(k,x,z,a=0,y)=>({k,x,z,r:['stand','pallet','table'].includes(k)?.85:.55,m:MASS[k],a,...(y===undefined?{}:{y})});
 // Rand als Rechteck mit runden Ecken
 export const frame=(x0,x1,z0,z1,r)=>(x,z)=>{const mx=(x0+x1)/2,mz=(z0+z1)/2,ax=(x1-x0)/2-r,az=(z1-z0)/2-r,dx=x-mx,dz=z-mz,qx=Math.abs(dx)-ax,qz=Math.abs(dz)-az;if(qx<=0&&qz<=0)return null;

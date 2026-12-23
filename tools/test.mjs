@@ -4,7 +4,8 @@ import {KARTEN,mapOf,wahl} from '../public/karten.js';
 // Karte: npm test -- bergstadt, sonst die des Tages
 const BASE=process.env.BASE||'http://localhost:8787',ADMIN=process.env.ADMIN_KEY||'test-schluessel-123';let bad=0;
 const ok=(n,v,x='')=>{if(!v)bad++;console.log(v?'  ok   ':'FEHLER ',n,x)};
-const call=async(p,{m='GET',b,c,h}={})=>{const r=await fetch(BASE+'/api'+p,{method:m,headers:{...(c?{authorization:'Bearer '+c}:{}),...(b?{'content-type':'application/json'}:{}),...h},body:b?(typeof b==='string'?b:JSON.stringify(b)):undefined});return{s:r.status,...await r.json()}};
+const call=async(p,{m='GET',b,c,h}={})=>{const o={method:m,headers:{...(c?{authorization:'Bearer '+c}:{}),...(b?{'content-type':'application/json'}:{}),...h},body:b?(typeof b==='string'?b:JSON.stringify(b)):undefined},r=await fetch(BASE+'/api'+p,o).catch(()=>fetch(BASE+'/api'+p,o)); // zweiter Versuch: nach langem Rechnen ist die Verbindung zu
+  return{s:r.status,...await r.json()}};
 const heute=await call('/day'),day=heute.day,karte=wahl(process.argv[2]||'',day),plan=await import(`../public/karten/${karte}.js`),{PRUEFEN}=await import(`./karten/${karte}.mjs`);S.use(plan);
 console.log('Karte',karte,'am',day);
 // Testfahrten: aus der Routensuche des Bots, mit anderen Startwerten als dessen eigene Fahrten
