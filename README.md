@@ -64,3 +64,7 @@ Jeder Lauf kommt als Protokoll der Lenkbewegungen an und wird nachgefahren. Es z
 ## Tagesreel mit Sprachaufnahme
 
 `tools/reel/drehbuch200.py` legt Einstellungen und Untertitel auf die Sekunden einer fertigen Aufnahme (`arbeit200/stimme.mp3`). Alle Fahrten starten am selben Punkt. Testserver starten, dann `reel200.py info`, `ton200.py`, `reel200.py film 0 5000 bild.mp4`, danach Bild und `ton.wav` zusammenfügen.
+
+## Spieltempo
+
+`TEMPO` in `public/game.js` (zurzeit 0.9) bestimmt, wie schnell die Physik-Uhr läuft. Physik, Protokolle und Datenbank rechnen unverändert in Physik-Sekunden, nur die Anzeige rechnet in echte Sekunden und echtes Tempo um. Deshalb bleiben alte Läufe, Bots und Bestenlisten gültig, wenn man den Wert ändert.

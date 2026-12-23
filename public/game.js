@@ -11,7 +11,9 @@ import {OPT,LOCK,FEAT,LK,owns} from './items.js';
 import * as T from './three.module.min.js';
 /* ---------- Helfer ---------- */
 const $=i=>document.getElementById(i);
-const fmt=z=>EN?z.toFixed(2):z.toFixed(2).replace('.',',');
+// Spieltempo: 1 = so schnell, wie die Physik rechnet. Gerechnet und gespeichert wird immer in Physik-Sekunden, dadurch bleiben alte Läufe und Bestenlisten gültig.
+// Angezeigt werden echte Sekunden (fmt) und das wirklich gefahrene Tempo (kmh)
+let TEMPO=.9;const roh=z=>EN?z.toFixed(2):z.toFixed(2).replace('.',','),fmt=z=>roh(z/TEMPO),kmh=v=>Math.round(v*3.6*TEMPO);
 const QUER=matchMedia('(orientation:landscape) and (max-height:520px)'); // Handy quer
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const coarse=matchMedia('(pointer:coarse)').matches;
@@ -162,8 +164,8 @@ function goHome(real){const a=fin.t;slow=calm?1:home.slow(fin,a);fin.t+=real*slo
   const f=home.cam(fin,fin.t,innerHeight>innerWidth,eye,tgt,QUER.matches),sh=calm?0:shake*.08;eye.x+=rnd(sh);eye.y+=rnd(sh);cam.position.copy(eye);cam.up.set(0,1,0);cam.lookAt(tgt);F=f;cam.fov=f;cam.updateProjectionMatrix()}
 function results(){const opp=rival?rival.name:t('Der Praktikant'),ot=rival?rival.run.t:bot.t,d=last.t-ot,n=(a,e,m)=>t(a===1?e:m,a);
   $('etitle').textContent=last.best&&last.old!==null?t('Neuer Bestlauf!'):last.flug?t('Bauchlandung!'):look.name?t('{0} hat Feierabend!',look.name):t('Feierabend!');$('ebig').textContent=t('{0} s',fmt(last.t));
-  $('etext').textContent=!last.zaehlt?t('Ab zwei Minuten zählt die Zeit nicht mehr.'):(d<0?t('{0} ist noch im Büro.',opp):t('{0} war {1} s früher da.',opp,fmt(d)))+(sieg()?'':' '+t('Schlag den Praktikanten, dann zählt der Tag für Belohnungen.'));
-  const L=[[t('Platz heute'),''],[t('Bestzeit heute'),save.best===null?t('noch offen'):t('{0} s',fmt(save.best))],[t('Spitze'),Math.round(spitze*3.6)+' km/h'],[t('Unterwegs'),n(last.tricks,'{0} Trick','{0} Tricks')+', '+n(last.crashes,'{0} Sturz','{0} Stürze')],[t('Orte entdeckt'),t('{0} von {1}',save.ways.length,S.IDS.length)]];
+  $('etext').textContent=!last.zaehlt?t('Nach gut zwei Minuten zählt die Zeit nicht mehr.'):(d<0?t('{0} ist noch im Büro.',opp):t('{0} war {1} s früher da.',opp,fmt(d)))+(sieg()?'':' '+t('Schlag den Praktikanten, dann zählt der Tag für Belohnungen.'));
+  const L=[[t('Platz heute'),''],[t('Bestzeit heute'),save.best===null?t('noch offen'):t('{0} s',fmt(save.best))],[t('Spitze'),kmh(spitze)+' km/h'],[t('Unterwegs'),n(last.tricks,'{0} Trick','{0} Tricks')+', '+n(last.crashes,'{0} Sturz','{0} Stürze')],[t('Orte entdeckt'),t('{0} von {1}',save.ways.length,S.IDS.length)]];
   $('elist').replaceChildren(...L.flatMap(([a,b],i)=>{const t=document.createElement('dt'),d=document.createElement('dd');t.textContent=a;d.textContent=b;if(!i)d.id='rank';return[t,d]}));
   $('sign').hidden=!(!look.name&&save.up);$('nick2').value='';show('end');uebersicht($('eplan'),last.rec);$('end').classList.add('lock');setTimeout(()=>$('end').classList.remove('lock'),380);drawRank();drawNews();eng()}
 // Wenig Platz: mit Neuigkeiten oder Namensfeld bleibt die Übersicht weg
@@ -381,7 +383,7 @@ const marke=(()=>{const c=document.createElement('canvas');c.width=96;c.height=1
 
 /* ---------- Schleife ---------- */
 const mm=$('smap').getContext('2d'),arrow=$('ziel').firstElementChild,dist=$('ziel').lastElementChild;let hudT=0;
-let winkt=false;function drawHud(){$('clock').textContent=fmt(p.t);{const e=$('kmh');e.style.transform=`scale(${(1+tempo*.45).toFixed(3)})`;e.style.color=tempo>.82?'#ffd23f':''}$('kmhv').textContent=p.down>0?0:Math.round(S.speed(p)*3.6);fb.style.setProperty('--p',p.pr.toFixed(0));fb.classList.toggle('on',p.fire);fb.classList.toggle('empty',p.empty);{const l=luft();if(l!==winkt){winkt=l;for(const w of winke){w.textContent=t(l?'▲ ▼ Flip':'▲ Sprung');w.classList.toggle('an',l)}}}
+let winkt=false;function drawHud(){$('clock').textContent=fmt(p.t);{const e=$('kmh');e.style.transform=`scale(${(1+tempo*.45).toFixed(3)})`;e.style.color=tempo>.82?'#ffd23f':''}$('kmhv').textContent=p.down>0?0:kmh(S.speed(p));fb.style.setProperty('--p',p.pr.toFixed(0));fb.classList.toggle('on',p.fire);fb.classList.toggle('empty',p.empty);{const l=luft();if(l!==winkt){winkt=l;for(const w of winke){w.textContent=t(l?'▲ ▼ Flip':'▲ Sprung');w.classList.toggle('an',l)}}}
   const dx=S.HOME.gate-p.x,dz=(S.HOME.z||0)-p.z;arrow.style.transform=`rotate(${(camH-Math.atan2(dx,dz))}rad)`;dist.textContent=Math.round(Math.hypot(dx,dz))+' m';
   if(++hudT%2)return;mm.clearRect(0,0,SW,SH);mm.globalAlpha=.94;mm.drawImage(kartenbild,0,0,SW,SH);mm.globalAlpha=1;const X=x=>sx(x)*SW/MW,Z=z=>sz(z)*SW/MW,dot=(x,z,r,c)=>{mm.fillStyle=c;mm.strokeStyle='#fff';mm.lineWidth=2.5;mm.beginPath();mm.arc(X(x),Z(z),r,0,TAU);mm.fill();mm.stroke()};
   for(const c of S.CARS){const q=c.at(p.t);mm.fillStyle='#ffc93c';mm.fillRect(X(q.x)-3,Z(q.z)-3,6,6)}dot(S.HOME.gate+16,S.HOME.z||0,7,'#e02b20');if(pb)dot(pb[0],pb[1],5,'#8a6fb5');if(po)dot(po[0],po[1],5,'#3f8f86');
@@ -390,13 +392,15 @@ let winkt=false;function drawHud(){$('clock').textContent=fmt(p.t);{const e=$('k
 // Geist aus der Aufzeichnung: 20 Punkte je Sekunde
 function geist(g,rec){const i=p.t*20,a=rec[Math.min(rec.length-1,i|0)],b=rec[Math.min(rec.length-1,(i|0)+1)],u=i%1,e=b[3]-a[3],x=lerp(a[0],b[0],u),z=lerp(a[1],b[1],u),far=Math.hypot(b[0]-a[0],b[1]-a[1])>6;pose(g,far?b[0]:x,lerp(a[2],b[2],u),far?b[1]:z,a[3]+e*u,{spin:a[5],flip:a[6],art:a[8],ghost:1});const n=Math.hypot(x-p.x,z-p.z)<2.6;g.g.children.forEach(c=>c.visible=!n&&!a[7]);return a}
 let lift=.24,pb=null,po=null;
-function tick(real){const dt=real*slow;time+=dt;shake=Math.max(0,shake-real*2.2);
+function tick(real){const dt=real*slow*(mode==='run'||mode==='film'&&!fin?TEMPO:1);let echt=null;time+=dt;shake=Math.max(0,shake-real*2.2);
   if(mode==='menu'){pose(me,p.x,p.y,p.z,p.h,{});blob.position.set(p.x,p.y+.03,p.z);menuCam();welt.fahren(time)}
   else if(mode==='run'||mode==='film'&&!fin){const live=mode==='run',m0=mode;acu+=dt;let q=0;if(film)film.t+=dt;
     while(acu>=S.DT&&mode===m0&&!fin&&q++<24){acu-=S.DT;if(p.n%2===0){if(live){p.c=S.code(lenk(),fire(),inp.tk?inp.rw||inp.dn:brake(),inp.tk);inp.tk=inp.rw=false;p.log.push(p.c)}else{if(film.i>=film.log.length){endFilm();return}p.c=film.log[film.i++]}}S.drive(p,p.c);if(p.ev.length)events(live)}if(q>23)acu=0;
+    // Die Physik springt in festen Schritten. Für das Bild wird der angefangene Schritt ergänzt, sonst ruckelt es. Nach dem Zeichnen gilt wieder der echte Stand
+    if(!fin&&!crash&&mode===m0&&!(p.down>0)&&!p.end){echt=[p.x,p.y,p.z,p.h,p.t];const y=p.y;p.x+=p.vx*acu;p.z+=p.vz*acu;p.h-=p.w*acu;p.t+=acu;if(p.air)p.y+=p.vy*acu;else{const f=S.floor(p.x,p.z,y+.3);if(Math.abs(f-y)<.4)p.y=f}}
     welt.fahren(p.t);if(crash){crash.clock+=dt;crash.bang-=dt;if(crash.clock>.2)slow=Math.min(1,slow+dt*2.4);if(crash.ziel&&p.wurf)crash.ziel.set(p.wurf.x,p.wurf.y+.4,p.wurf.z);crash.tick(dt);if(crash.hit>.2&&crash.bang<=0){const h=Math.min(1,crash.hit);snd.noise(300+h*200,.12+h*.1,.3+h*.4);crash.bang=.09}if(crash.jet&&Math.random()<dt*70)foam.add(crash.jet.p,crash.jet.v.clone().add(new V(rnd(1.5),rnd(1.5),rnd(1.5))),.4,.1,.45,1);for(const [m,f] of me.mov)f(m,time,true);snd.mix(0,false,true);wehen(0);
       const c=crash.pos,d=5.4;tgt.lerp(c,.12);let r=d;for(let i=1;i<=9;i++)if(inside(c.x-Math.sin(camH)*d*i/9,c.y+2.4*i/9+.4,c.z-Math.cos(camH)*d*i/9,.35)){r=d*(i-1)/9;break}r=Math.max(1.3,r);{const ex=c.x-Math.sin(camH)*r,ez=c.z-Math.cos(camH)*r;eye.set(ex,Math.max(c.y+.6+2*r/d,gy(ex,ez)+.9),ez)}if(!inside(c.x,c.y+.3,c.z,0))cam.position.lerp(eye,.09);cam.lookAt(tgt)}
-    else if(!fin){const s=p.tr?ease(p.tr.t/p.tr.d)*TAU:0,v=S.speed(p);pose(me,p.x,p.y,p.z,p.h,{spin:p.tr?s*p.tr.k:0,flip:p.tr&&!p.tr.k?s:0,art:p.tr?.art,fire:p.fire,air:p.air,vy:p.vy,w:p.w,v,brake:p.brake});if(p.fire)spray(dt);spitze=Math.max(spitze,v);const f=S.floor(p.x,p.z,p.y);blob.position.set(p.x,f+.05,p.z);blob.scale.setScalar(clamp(1-(p.y-f)*.12,.4,1));
+    else if(!fin){const s=p.tr?ease(Math.min(1,(p.tr.t+acu)/p.tr.d))*TAU:0,v=S.speed(p);pose(me,p.x,p.y,p.z,p.h,{spin:p.tr?s*p.tr.k:0,flip:p.tr&&!p.tr.k?s:0,art:p.tr?.art,fire:p.fire,air:p.air,vy:p.vy,w:p.w,v,brake:p.brake});if(p.fire)spray(dt);spitze=Math.max(spitze,v);const f=S.floor(p.x,p.z,p.y);blob.position.set(p.x,f+.05,p.z);blob.scale.setScalar(clamp(1-(p.y-f)*.12,.4,1));
       if(live){chase(real,p.x,p.y,p.z,p.h,v);wehen(v)}else filmCam(real,p.x,p.y,p.z,v);snd.mix(v,p.fire,p.air,live?tempo:0);bild.fahrt?.(dt,p,{foam,bits,rnd,tmp,V})
       if(p.wet&&Math.random()<dt*40)bits.add(tmp.set(p.x+rnd(.7),S.WATER+.05,p.z+rnd(.7)),new V(rnd(2),1+Math.random()*2,rnd(2)),.6,.14,.05,12,'#cfeef7')}
     if(live&&mode==='run'){pb=gBot.g.visible?geist(gBot,rival?rival.run.rec:bot.rec):null;po=gOwn.g.visible?geist(gOwn,save.rec):null;drawHud()}
@@ -407,7 +411,7 @@ function tick(real){const dt=real*slow;time+=dt;shake=Math.max(0,shake-real*2.2)
   const fx=p.x,fz=p.z,weit=LOOK.weit||230;props.forEach(m=>m.visible=Math.abs(m.position.x-fx)<weit&&Math.abs(m.position.z-fz)<weit);cans.forEach((c,i)=>{if(!p.got.has(i)){c.visible=Math.abs(c.position.x-fx)<weit+40&&Math.abs(c.position.z-fz)<weit+40;c.rotation.y=time*2.4;c.position.y=S.CAN[i].y+.3+Math.sin(time*4+i)*.1}});
   for(const m of tiles)m.visible=Math.hypot(m.userData.at[0]-cam.position.x,m.userData.at[1]-cam.position.z)<m.userData.weit;bild.tick?.(time,p,snd);if(Math.random()<dt*5&&S.HOME.x-cam.position.x<260&&!fin)foam.add(tmp.set(S.HOME.x+5,(S.HOME.y||0)+8.8,(S.HOME.z||0)-3.4),new V(.5+rnd(.3),1.1,rnd(.3)),2.4,.5,1.5,-.25,'#dfe3e6');
   const fy=fin?(S.HOME.y||0)+.05:S.floor(fx,fz,crash?crash.pos.y:p.y);foam.tick(dt,fy);bits.tick(dt,fy);sky.position.copy(cam.position);
-  const port=innerHeight>innerWidth,li=QUER.matches?(mode==='rest'?-.27:mode==='menu'?.23:0):mode==='rest'?(port?.3:.25):mode==='menu'?(port?(!$('main').hidden?.17:!$('look').hidden?.3:.2):.2):0;lift=lerp(lift,li,.12);if(Math.abs(lift)>.002)cam.setViewOffset(innerWidth,innerHeight,port?0:innerWidth*lift,port?innerHeight*lift:0,innerWidth,innerHeight);else if(cam.view)cam.clearViewOffset();marke(mode==='run'&&!fin);rend.render(scene,cam)}
+  const port=innerHeight>innerWidth,li=QUER.matches?(mode==='rest'?-.27:mode==='menu'?.23:0):mode==='rest'?(port?.3:.25):mode==='menu'?(port?(!$('main').hidden?.17:!$('look').hidden?.3:.2):.2):0;lift=lerp(lift,li,.12);if(Math.abs(lift)>.002)cam.setViewOffset(innerWidth,innerHeight,port?0:innerWidth*lift,port?innerHeight*lift:0,innerWidth,innerHeight);else if(cam.view)cam.clearViewOffset();marke(mode==='run'&&!fin);rend.render(scene,cam);if(echt)[p.x,p.y,p.z,p.h,p.t]=echt}
 function frame(t){requestAnimationFrame(frame);const real=Math.min(.05,(t-prev)/1000);prev=t;if(!paused)tick(real)}
 
 /* ---------- Start ---------- */
@@ -417,5 +421,5 @@ $('day').textContent=t('Zu schlagen: der Praktikant mit {0} s',fmt(bot.t));
 // Kartenauswahl für die Testphase. Erscheint, sobald es mehr als eine Karte gibt
 if(TESTPHASE&&KARTEN.length>1){$('karten').hidden=false;$('karten').replaceChildren(...KARTEN.map(k=>{const b=document.createElement('button');b.textContent=t(k.name);if(k.id===mapOf(DAY)){const s=document.createElement('small');s.textContent=t('heute dran');b.append(s)}b.setAttribute('aria-pressed',k.id===KARTE);b.onclick=()=>{if(k.id!==KARTE)location.href=location.pathname+'?karte='+k.id};return b}));}
 panel('main');{const k=$('karten'),b=k.querySelector('[aria-pressed=true]');if(b){const u=k.getBoundingClientRect(),v=b.getBoundingClientRect();k.scrollLeft=v.left-u.left-(u.width-v.width)/2}}reset();$('start').textContent=t('Ausstempeln');$('start').disabled=false;gBot.g.visible=gOwn.g.visible=false;
-if(location.hostname==='localhost')window.spiel={FEHLT,makeRacer,pose,home,foam,bits,blob,inside,FOAM,fmt,set zeit(v){time=v},get ich(){return me.g},S,T,K,scene,cam,rend,welt,board,inp,pref,look,tick,start,heim,startFilm,wear,wehen,DAY,KARTE,save,get p(){return p},set p(v){p=v},get mode(){return mode},get fin(){return fin},get crash(){return crash},get film(){return film},get last(){return last},get prog(){return prog},get rival(){return rival},set rival(v){rival=v},bot,setCamH:v=>{camH=v;camY=null},setTurn:v=>{turn=v}};
+if(location.hostname==='localhost')window.spiel={get tempo(){return TEMPO},set tempo(v){TEMPO=v},FEHLT,makeRacer,pose,home,foam,bits,blob,inside,FOAM,fmt:roh,set zeit(v){time=v},get ich(){return me.g},S,T,K,scene,cam,rend,welt,board,inp,pref,look,tick,start,heim,startFilm,wear,wehen,DAY,KARTE,save,get p(){return p},set p(v){p=v},get mode(){return mode},get fin(){return fin},get crash(){return crash},get film(){return film},get last(){return last},get prog(){return prog},get rival(){return rival},set rival(v){rival=v},bot,setCamH:v=>{camH=v;camY=null},setTurn:v=>{turn=v}};
 send();requestAnimationFrame(t=>{prev=t;frame(t)});
