@@ -13,7 +13,8 @@ Bürostuhl-Rennen auf großen offenen Karten. Jeden Tag eine Karte, dazu Bestenl
 - `public/bau.js`: Baukasten, der aus Plan und Bild die sichtbare Welt macht, `public/bauteile.js`: Kleinteile (Kisten, Menschen, Möbel)
 - `public/fassaden.js`: Hausfassaden, die sich dem Hang anpassen (Fenster enden über dem Boden, darunter Türen, Läden, Garagen)
 - `public/fahrer.js`: Fahrer, Stühle, Kostüme, `public/puppe.js`: Ragdoll, `public/zuhause.js`: das Couch-Finale, `public/ton.js`: Ton
-- `public/items.js`: Kostüme und wodurch man sie freischaltet
+- `public/items.js`: Kostüme und wodurch man sie freischaltet. Serientage, Chefs und Leistungen zählen nur mit Läufen, die schneller sind als der Praktikant
+- `public/sprache.js`: die englische Fassung („Stool Run 365“). `NAME_EN` ist ihr Name, `t('…')` übersetzt Texte im Spiel, `SEITE` die festen Texte der Seite. Der Server liefert sie unter `/en`. Pflichtseiten auf Englisch: `public/legal.html`, `public/privacy.html`, Vorschaubild `public/preview.jpg`
 - `public/impressum.html`, `public/datenschutz.html`: Pflichtseiten, das Kontaktformular steht im Impressum (`public/kontakt.js`)
 - `public/verwaltung.html`: Läufe verstecken, Namen löschen, Spieler sperren (mit `ADMIN_KEY`)
 - `src/index.js`: der Server, `src/namen.js`: Namensfilter

@@ -1,6 +1,7 @@
 // Hausfassaden, die sich dem Hang anpassen: Die Stockwerke zählen vom Dach nach unten, jede Fensterachse hört auf, bevor der Boden kommt.
 // Was darunter übrig bleibt, wird zum Erdgeschoss mit Haustüren, Läden, Garagen und Kellerfenstern, jedes auf seiner eigenen Höhe.
 // Fenster und Türen sind auf ein gemeinsames Bild gemalt, ein Haus braucht so nur wenige Dreiecke.
+import {t} from './sprache.js';
 import * as T from './three.module.min.js';
 const V=T.Vector3,ETAGE=3.3,ACHSE=3.1;
 /* ---------- Gemalte Flächen ---------- */
@@ -23,7 +24,7 @@ function malen(k,c,m,R){const w=c.canvas.width,r=(x,y,b,h,f,eigen=true)=>{c.fill
     r(X-11,Y+h+4,b+22,7,'#efe6d8');ton(X-9,Y+h+11,b+18,4,'#cfc4c8');
     if(j===2&&i%2===0||j===0&&i%5===1){r(X-5,Y+h-6,b+10,11,'#8a5a3c');for(let q=0;q<9;q++){r(X-6+q*(b+4)/8,Y+h-13+(q%2)*3,8,8,'#5f9a58');if(q%2===0)r(X-4+q*(b+4)/8,Y+h-16,6,6,['#f06a7a','#fff6e6','#f3b53c'][(i+q)%3])}}}
   // Läden
-  const F=['#7a3b2e','#2f5f68','#6a4a7a'],N=['BÄCKEREI','BLUMEN','BÜCHER'];AUS.laden.forEach(([x,y,b,h],i)=>{r(x,y,b,h,F[i]);r(x+8,y+8,b-16,44,'#fff3dc');c.fillStyle=F[i];c.textAlign='center';c.font='800 38px "Barlow Condensed","Arial Narrow",sans-serif';c.fillText(N[i],x+b/2,y+43);
+  const F=['#7a3b2e','#2f5f68','#6a4a7a'],N=['BÄCKEREI','BLUMEN','BÜCHER'];AUS.laden.forEach(([x,y,b,h],i)=>{r(x,y,b,h,F[i]);r(x+8,y+8,b-16,44,'#fff3dc');c.fillStyle=F[i];c.textAlign='center';c.font='800 38px "Barlow Condensed","Arial Narrow",sans-serif';c.fillText(t(N[i]),x+b/2,y+43);
     scheibe(x+14,y+64,170,150,true,false);scheibe(x+202,y+64,84,196,i!==1,false);r(x+242,y+64,4,196,F[i]);r(x+14,y+224,170,32,'rgba(0,0,0,.18)');for(let q=0;q<6;q++){const cx=x+30+q*27;if(i===0){r(cx-8,y+186,20,22,'#c98a4a');r(cx-8,y+186,20,7,'#e8b878')}else if(i===1){r(cx-5,y+176,14,16,['#f06a7a','#fff6e6','#f3b53c'][q%3]);r(cx-7,y+192,18,20,'#5f9a58')}else r(cx-6,y+166+(q%3)*6,16,46-(q%3)*6,['#e02b20','#3f8f86','#f3c23c','#4a6fb5'][q%4])}});
   AUS.keller.forEach(([x,y,b,h],i)=>{r(x,y,b,h,W);scheibe(x+6,y+6,b-12,h-12,i===1,false);for(let q=1;q<5;q++)r(x+q*b/5-2,y+6,4,h-12,'#4a4452')});
   AUS.lobby.forEach(([x,y,b,h])=>{r(x,y,b,h,'#4a5a66');scheibe(x+5,y+8,52,h-8,true,false);scheibe(x+63,y+8,52,h-8,false,false);r(x+50,y+66,3,24,'#fffaf0');r(x+67,y+66,3,24,'#fffaf0')});

@@ -6,11 +6,13 @@ import {bauen} from './bau.js';
 import {fahrer} from './fahrer.js';
 import {crash as ragdoll} from './puppe.js';
 import * as snd from './ton.js';
+import {t,EN,LOC,FEHLT} from './sprache.js';
 import {OPT,LOCK,FEAT,LK,owns} from './items.js';
 import * as T from './three.module.min.js';
 /* ---------- Helfer ---------- */
 const $=i=>document.getElementById(i);
-const fmt=t=>t.toFixed(2).replace('.',',');
+const fmt=z=>EN?z.toFixed(2):z.toFixed(2).replace('.',',');
+const QUER=matchMedia('(orientation:landscape) and (max-height:520px)'); // Handy quer
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const coarse=matchMedia('(pointer:coarse)').matches;
 const num=d=>d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();
@@ -49,14 +51,16 @@ const runTo=d=>{let n=0;const S=new Set(prog.days);while(S.has(d)){n++;d=before(
 const streak=()=>runTo(prog.days.includes(DAY)?DAY:before(DAY));
 function merge(o){if(!o||typeof o!=='object')return;const ok=n=>Number.isInteger(n)&&n>20260101&&n<=DAY;prog.days=[...new Set([...prog.days,...(Array.isArray(o.days)?o.days:[])])].filter(ok).sort((a,b)=>a-b).slice(-90);
   for(const k of['max','bot','ways','boss'])prog[k]=Math.max(prog[k],Number.isFinite(o[k])?o[k]:0);for(const d of prog.days)prog.max=Math.max(prog.max,runTo(d))}
-try{merge(JSON.parse(localStorage.getItem('feierabend:prog')||'{}'))}catch(e){}if(save.tries>0)merge({days:[DAY]});
+try{merge(JSON.parse(localStorage.getItem('feierabend:prog')||'{}'))}catch(e){}
 const keepProg=()=>{try{localStorage.setItem('feierabend:prog',JSON.stringify(prog))}catch(e){}};
 const owned=(k,i)=>owns(prog,k,i),YDAY=before(DAY);
 // Der Server hat das letzte Wort über den Fortschritt
 const adopt=m=>{if(!m)return;prog={days:m.days,max:m.max,boss:m.boss,bot:m.bot,ways:m.ways};keepProg()};
 if(first?.me)adopt(first.me);else if(first&&CODE){CODE=null;write('feierabend:code',null)}
-const ITEMS=Object.entries(LOCK).flatMap(([k,v])=>Object.entries(v).map(([i,l])=>({k,i:+i,name:OPT[k][i],...l})));
-let news=[];function earn(o){if(!ZAEHLT)return;const had=ITEMS.filter(x=>owned(x.k,x.i));merge({...o,days:[...prog.days,DAY]});news.push(...ITEMS.filter(x=>owned(x.k,x.i)&&!had.includes(x)));keepProg()}
+const ITEMS=Object.entries(LOCK).flatMap(([k,v])=>Object.entries(v).map(([i,l])=>({k,i:+i,name:t(OPT[k][i]),...l})));
+// Belohnungen gibt es nur für Läufe, die schneller sind als der Praktikant. sieg = heute auf dieser Karte geschafft
+const sieg=()=>save.best!==null&&save.best<bot.t;
+let news=[];function earn(o){if(!ZAEHLT)return;const had=ITEMS.filter(x=>owned(x.k,x.i));merge({...o,days:sieg()?[...prog.days,DAY]:prog.days,ways:sieg()&&save.ways.length>=S.IDS.length?1:0});news.push(...ITEMS.filter(x=>owned(x.k,x.i)&&!had.includes(x)));keepProg()}
 let rival=null;const PLAIN=Object.fromEntries(LK.map(k=>[k,0])),INTERN={...PLAIN,extra:2,shirt:1,face:0};
 let look={name:'',...PLAIN};
 if(first?.me&&!read('feierabend:look')){LK.forEach((k,i)=>look[k]=first.me.look[i]||0);look.name=first.me.name}
@@ -82,9 +86,9 @@ class Acc{constructor(){this.p=[];this.n=[];this.c=[]}
 const quad=(A,a,b,c,d,lo,hi=lo)=>{A.tri(a,b,c,rgb(lo),rgb(lo),rgb(hi));A.tri(a,c,d,rgb(lo),rgb(hi),rgb(hi))};
 const mk=()=>new T.Matrix4(),eu=new T.Euler(),qq=new T.Quaternion();
 const mat4=(p,s,r=[0,0,0])=>mk().compose(new T.Vector3(...p),qq.setFromEuler(eu.set(...r)),new T.Vector3(...s)).clone();
-function text(str,w,h,bg,fg,size=.62){const c=document.createElement('canvas');c.height=128;c.width=Math.round(128*w/h);const g=c.getContext('2d');
+function text(str,w,h,bg,fg,size=.62){if(bg)str=t(str);const c=document.createElement('canvas');c.height=128;c.width=Math.round(128*w/h);const g=c.getContext('2d');
   if(bg){g.fillStyle=bg;g.fillRect(0,0,c.width,c.height)}g.fillStyle=fg;g.textAlign='center';g.textBaseline='middle';let f=128*size;do{g.font=`800 ${f}px "Barlow Condensed","Arial Narrow",sans-serif`;f-=3}while(g.measureText(str).width>c.width*.92&&f>10);g.fillText(str,c.width/2,68);
-  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:t,transparent:!bg}))}
+  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;return new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,transparent:!bg}))}
 // Teile zu einem Netz zusammenfassen
 function part(G,list,mat=solid){const A=new Acc;for(const [g,p,s,c,r] of list)A.geo(base[g],mat4(p,s,r),c);const m=A.mesh(mat);G.add(m);return m}
 class Pool{constructor(geo,mat,n){this.m=new T.InstancedMesh(geo,mat,n);this.m.frustumCulled=false;this.a=Array.from({length:n},()=>({l:0}));this.i=0;this.o=new T.Object3D;for(let i=0;i<n;i++)this.m.setColorAt(i,rgb('#fff'));scene.add(this.m)}
@@ -96,7 +100,7 @@ const K={T,scene,part,base,mat4,solid,glow,rgb,Acc,quad,text},welt=bauen(K,kulis
 const {makeRacer,makeGhost}=fahrer({scene,part,text,glow});
 let worn=look,me=makeRacer(look);scene.add(me.g);
 const shade='#2b2030',blob=new T.Mesh(new T.CircleGeometry(.62,18),new T.MeshBasicMaterial({color:shade,transparent:true,opacity:.36,depthWrite:false}));blob.rotation.x=-Math.PI/2;scene.add(blob);
-const gBot=makeGhost('#6d5a80','Praktikant (Bot)',INTERN),gOwn=makeGhost('#2fae9c','Dein Bestlauf',look);
+const gBot=makeGhost('#6d5a80',t('Praktikant (Bot)'),INTERN),gOwn=makeGhost('#2fae9c',t('Dein Bestlauf'),look);
 
 /* ---------- Spielzustand ---------- */
 let mode='menu',p=S.newRun(),shake=0,slow=1,crash=null,fin=null,film=null,last=null,endAt=0,time=0,camH=p.h,camD=6,F=70,acu=0,prev=performance.now(),spitze=0,kick=0,where='',flying=[],paused=false;
@@ -105,9 +109,9 @@ const st=$('stick'),pad=$('pad'),fb=$('fire'),winke=document.querySelectorAll('.
 const show=(...ids)=>{for(const i of['hud','menu','end','film','how'])$(i).hidden=!ids.includes(i);hud.classList.remove('how','home');$('oben').hidden=!(ids.includes('hud')||ids.includes('end'))||ids.includes('how')};
 function reset(){$('nochmal').hidden=true;if(crash)crash.end();if(fin)home.end(fin);home.reset();crash=fin=null;me.g.visible=blob.visible=true;me.piv.rotation.set(0,0,0);welt.aufstellen();flying=[];slow=1;shake=0;camH=S.START.h;camD=6;camY=null}
 let neuTag=false;function start(){if(paused)return;verlassen();news=[];if(over()&&!neuTag){neuTag=true;location.reload();return}if(coarse&&!how){showHow();return}snd.audio();film=null;p=S.newRun();reset();mode='run';save.tries++;tries++;store();show('hud');drawPref();
-  Object.assign(inp,{drag:0,raw:0,ry:0,dir:0,th:p.h,id:null,fid:null,ff:false,tk:false});press(0);knob();spitze=0;where='';acu=0;$('tricktext').className='num';say(plan.los);
-  const ziel=rival?rival.run.t:save.best;$('split').textContent=ziel===null?'Bot '+fmt(bot.t):(rival?rival.name+' ':'Best ')+fmt(ziel);
-  gOwn.tag(look.name?look.name+' (Bestlauf)':'Dein Bestlauf');gBot.tag(rival?rival.name:'Praktikant (Bot)');gBot.dress(rival?rival.look:INTERN);gOwn.dress(look);gBot.g.visible=true;gOwn.g.visible=!!save.rec;snd.tone(520,.12,.25);snd.tone(780,.2,.25,780,'triangle',.12);prev=performance.now()}
+  Object.assign(inp,{drag:0,raw:0,ry:0,dir:0,th:p.h,id:null,fid:null,ff:false,tk:false});press(0);knob();spitze=0;where='';acu=0;$('tricktext').className='num';say(t(plan.los));
+  const ziel=rival?rival.run.t:save.best;$('split').textContent=ziel===null?t('Bot {0}',fmt(bot.t)):rival?rival.name+' '+fmt(ziel):t('Best {0}',fmt(ziel));
+  gOwn.tag(look.name?t('{0} (Bestlauf)',look.name):t('Dein Bestlauf'));gBot.tag(rival?rival.name:t('Praktikant (Bot)'));gBot.dress(rival?rival.look:INTERN);gOwn.dress(look);gBot.g.visible=true;gOwn.g.visible=!!save.rec;snd.tone(520,.12,.25);snd.tone(780,.2,.25,780,'triangle',.12);prev=performance.now()}
 let ortT;function say(t,sub){const e=$('ort');e.textContent=t;if(sub){const s=document.createElement('small');s.textContent=sub;e.append(s)}e.classList.add('on');clearTimeout(ortT);ortT=setTimeout(()=>e.classList.remove('on'),sub?1700:1200)}
 let trT;function trick(t,ok){const e=$('tricktext');e.textContent=t;e.className='num on'+(ok?'':' bad');clearTimeout(trT);trT=setTimeout(()=>e.className='num',1000)}
 
@@ -117,7 +121,7 @@ function touch(R,p,q,r){for(const b of R.near){const a=[p.x-b.x0+r,b.x1+r-p.x,p.
     const i=a.indexOf(m),ax=i<2?'x':'z',s=i&1?1:-1,v=p[ax]-q[ax];p[ax]+=s*m;q[ax]=p[ax]+(v*s<0?v*.25:-v);if(Math.abs(v)*120>4)R.hit=Math.max(R.hit,.4)}
   const f=S.floor(p.x,p.z,p.y)+r;if(p.y<f){const vy=(p.y-q.y)*120;if(vy<-3)R.hit=Math.max(R.hit,Math.min(1,-vy/14));p.y=f;q.y=f+Math.min(0,vy)/120*(vy<-1.5?.34:0);q.x+=(p.x-q.x)*.06;q.z+=(p.z-q.z)*.06;R.down++}}
 function doCrash(){const v=S.speed(p),o=p.hit.o,g=gy(p.x,p.z),h=o.k==='hecke'&&o.y1===undefined?1.5:(o.y1??o.h??2)-(o.y1!==undefined?g:0);shake=1;slow=calm?1:.35;snd.noise(500,.5,1.1);snd.noise(2500,.25,.5);snd.tone(110,.35,.6,40,'square');const near=S.SOLID.filter(b=>p.x>b.x0-40&&p.x<b.x1+40&&p.z>b.z0-40&&p.z<b.z1+40);
-  crash=ragdoll(K,me,{h,k:o.k},Math.max(14,v),{h:Math.atan2(p.vx,p.vz),y:p.y,touch:(R,a,b,r)=>{R.near=near;touch(R,a,b,r)}});crash.clock=0;crash.bang=0;if(p.wurf&&p.x>S.HOME.gate-75)crash.ziel=new V(p.wurf.x,p.wurf.y+.5,p.wurf.z);const pos=tmp.set(p.x,p.y+.6,p.z);for(let i=0;i<30;i++)bits.add(pos,new V(p.vx*.35+rnd(6),Math.random()*7,p.vz*.35+rnd(6)),1.4,.2,.12,9,['#ffffff','#fff6e6','#f3c23c','#e02b20'][i%4]);blob.visible=false;trick(['Autsch!','Aua!','Kurz hingelegt','Das gibt einen blauen Fleck'][p.crashes%4],false)}
+  crash=ragdoll(K,me,{h,k:o.k},Math.max(14,v),{h:Math.atan2(p.vx,p.vz),y:p.y,touch:(R,a,b,r)=>{R.near=near;touch(R,a,b,r)}});crash.clock=0;crash.bang=0;if(p.wurf&&p.x>S.HOME.gate-75)crash.ziel=new V(p.wurf.x,p.wurf.y+.5,p.wurf.z);const pos=tmp.set(p.x,p.y+.6,p.z);for(let i=0;i<30;i++)bits.add(pos,new V(p.vx*.35+rnd(6),Math.random()*7,p.vz*.35+rnd(6)),1.4,.2,.12,9,['#ffffff','#fff6e6','#f3c23c','#e02b20'][i%4]);blob.visible=false;trick(t(['Autsch!','Aua!','Kurz hingelegt','Das gibt einen blauen Fleck'][p.crashes%4]),false)}
 const fmtW=w=>[...w].filter(c=>c==='1').length;
 // live = echter Lauf. Im Replay laufen dieselben Ereignisse, nur ohne Speichern
 function events(live){for(const e of p.ev){const [n,a]=e.split(':');
@@ -125,7 +129,7 @@ function events(live){for(const e of p.ev){const [n,a]=e.split(':');
   else if(n==='up'){$('nochmal').hidden=true;if(crash){crash.end();crash=null}blob.visible=true;slow=1;camH=p.h;camY=null;inp.th=p.h;snd.tone(520,.1,.2);snd.tone(700,.14,.2,700,'triangle',.08)}
   else if(n==='bump'){shake=Math.max(shake,.2+a*.5);snd.noise(700,.18,.3+a*.5);snd.tone(150,.15,.3,70)}
   else if(n==='land'){shake=Math.max(shake,a*.6);if(a>.12)snd.noise(300,.2,.2+a*.6);if(a>.3)for(let i=0;i<8;i++)bits.add(tmp.set(p.x+rnd(.6),p.y+.1,p.z+rnd(.6)),new V(p.vx*.5+rnd(2.5),Math.random()*2.4,p.vz*.5+rnd(2.5)),.8,.12,.08,9,'#fff6e6')}
-    else if(n==='prop'){const m=props[a],o=S.PROP[a];flying.push({m,v:new V(p.vx*1.15+rnd(3),4+Math.random()*4,p.vz*1.15+rnd(3)),w:new V(rnd(9),rnd(9),rnd(9)),t:0});shake=Math.max(shake,.12+o.m);snd.noise(900+Math.random()*900,.16,.45);snd.tone(200+Math.random()*160,.12,.25,90,'square');if(o.k==='customer')trick('Entschuldigung!',true);if(o.k==='boss'){p.chef=(p.chef||0)+1;trick(['Schönen Feierabend!','Morgen, Chef!','Hab schon ausgestempelt!'][Math.random()*3|0],true)}}
+    else if(n==='prop'){const m=props[a],o=S.PROP[a];flying.push({m,v:new V(p.vx*1.15+rnd(3),4+Math.random()*4,p.vz*1.15+rnd(3)),w:new V(rnd(9),rnd(9),rnd(9)),t:0});shake=Math.max(shake,.12+o.m);snd.noise(900+Math.random()*900,.16,.45);snd.tone(200+Math.random()*160,.12,.25,90,'square');if(o.k==='customer')trick(t('Entschuldigung!'),true);if(o.k==='boss'){p.chef=(p.chef||0)+1;trick(t(['Schönen Feierabend!','Morgen, Chef!','Hab schon ausgestempelt!'][Math.random()*3|0]),true)}}
   else if(n==='sprung'){snd.noise(1700,.2,.5,'bandpass');snd.tone(240,.16,.3,520,'triangle');for(let i=0;i<9;i++){const w=i/9*TAU;foam.add(tmp.set(p.x+Math.cos(w)*.4,p.y+.1,p.z+Math.sin(w)*.4),new V(p.vx*.8+Math.cos(w)*4,-.5+rnd(.6),p.vz*.8+Math.sin(w)*4),.2,.12,.38,-1,'#ffffff')}}
   else if(n==='kante'){snd.noise(500,.12,.5);shake=Math.max(shake,.25)}
   else if(n==='feder'){snd.tone(180,.4,.45,760,'sine');shake=Math.max(shake,.2);kick=1}
@@ -134,32 +138,32 @@ function events(live){for(const e of p.ev){const [n,a]=e.split(':');
   else if(n==='splash'){snd.noise(900,.6,.8);snd.noise(3000,.4,.4,'highpass');for(let i=0;i<40;i++)bits.add(tmp.set(p.x+rnd(1),S.WATER+.1,p.z+rnd(1)),new V(p.vx*.3+rnd(5),2+Math.random()*7,p.vz*.3+rnd(5)),1,.22,.1,14,['#cfeef7','#7cc7e8','#ffffff'][i%3])}
   else if(n==='can'){cans[a].visible=false;snd.tone(660,.1,.3);snd.tone(990,.18,.3,990,'triangle',.08)}
   else if(n==='empty')snd.tone(220,.2,.25,110,'square');
-    else if(n==='way'){if(!live){say(S.PLACE[a]);continue}if(!save.ways.includes(a)){save.ways.push(a);p.found=true;store();snd.tone(700,.1,.22);snd.tone(1050,.16,.22,1050,'triangle',.07);say(S.PLACE[a],'Heute entdeckt: '+save.ways.length+' von '+S.IDS.length)}else say(S.PLACE[a])}
-  else if(n==='trick'){const sp=fmtW(a),fl=a.length-sp;trick([sp?sp*360+'°':'',fl?(fl>1?fl+'× ':'')+'Salto':''].filter(Boolean).join(' + '),true);for(let i=0;i<a.length;i++)snd.tone(600+i*200,.16,.3,900+i*250,'triangle',i*.08)}
-  else if(n==='fumble'){shake=Math.max(shake,.6);snd.tone(260,.3,.4,90,'square');trick('Verdreht!',false)}
+    else if(n==='way'){if(!live){say(t(S.PLACE[a]));continue}if(!save.ways.includes(a)){save.ways.push(a);p.found=true;store();snd.tone(700,.1,.22);snd.tone(1050,.16,.22,1050,'triangle',.07);say(t(S.PLACE[a]),t('Heute entdeckt: {0} von {1}',save.ways.length,S.IDS.length))}else say(t(S.PLACE[a]))}
+  else if(n==='trick'){const sp=fmtW(a),fl=a.length-sp;trick([sp?sp*360+'°':'',fl?(fl>1?fl+'× ':'')+t('Salto'):''].filter(Boolean).join(' + '),true);for(let i=0;i<a.length;i++)snd.tone(600+i*200,.16,.3,900+i*250,'triangle',i*.08)}
+  else if(n==='fumble'){shake=Math.max(shake,.6);snd.tone(260,.3,.4,90,'square');trick(t('Verdreht!'),false)}
     else if(n==='done')finish(live)}p.ev.length=0}
 
 /* ---------- Finale: durch die Haustür auf die Couch ---------- */
-const NEXT='Morgen: '+nameOf(mapOf(after(DAY)));
+const NEXT=t('Morgen: {0}',t(nameOf(mapOf(after(DAY)))));
 K.haltung=(r,s,x,y,vx,fire,air)=>{home.P(s,x,y,tmp);pose(r,tmp.x,y,tmp.z,Math.PI/2,{fire,air})};
 function finish(live){const v=S.speed(p);let rag=null;$('nochmal').hidden=true;if(p.flug&&crash){rag=crash.man.p.map(q=>q.clone());crash.end();crash=null}slow=1;mode=live?'done':'film';hud.classList.add('home');wehen(0);gBot.g.visible=gOwn.g.visible=false;endAt=rag?7.6:5.6;$('clock').textContent=fmt(p.t);
-  fin=home.begin(me,{s:home.HS+p.x-S.HOME.x,x:p.z-(S.HOME.z||0),y:p.y,v,vy:p.vy,rag});fin.t=0;let d=p.h-Math.PI/2;fin.dh=rag?0:d-Math.round(d/TAU)*TAU;home.screen(fmt(p.t)+' s',NEXT);
+  fin=home.begin(me,{s:home.HS+p.x-S.HOME.x,x:p.z-(S.HOME.z||0),y:p.y,v,vy:p.vy,rag});fin.t=0;let d=p.h-Math.PI/2;fin.dh=rag?0:d-Math.round(d/TAU)*TAU;home.screen(t('{0} s',fmt(p.t)),NEXT);
   [523,659,784,1047].forEach((f,i)=>snd.tone(f,.3,.3,f,'triangle',i*.11));for(let i=0;i<34;i++)bits.add(tmp.set(p.x+Math.random()*3,(S.HOME.y||0)+.2,p.z+rnd(2.4)),new V(v*.5+rnd(5),1.5+Math.random()*4,rnd(6)),1.6,.2,.16,5,['#6a9c5c','#8cbb68','#d9a441','#f29ac0'][i%4])
-  if(!live)return;const zaehlt=p.t<=ZU_LANG,schnell=zaehlt&&p.t<bot.t,why=neues()||!prog.bot&&schnell;earn({bot:schnell?1:0,boss:prog.boss+(p.chef||0),ways:save.ways.length>=S.IDS.length?1:0});
-  last={log:p.log.slice(),rec:p.rec,t:p.t,tricks:p.tricks,crashes:p.crashes,ways:[...p.ways],flug:!!p.flug,zaehlt,old:save.best};last.best=zaehlt&&(save.best===null||p.t<save.best);if(last.best){save.best=p.t;save.rec=p.rec}
+  if(!live)return;const zaehlt=p.t<=ZU_LANG,schnell=zaehlt&&p.t<bot.t,why=p.found||schnell&&(!prog.bot||!prog.days.includes(DAY)||p.chef&&prog.boss<10);
+  last={log:p.log.slice(),rec:p.rec,t:p.t,tricks:p.tricks,crashes:p.crashes,ways:[...p.ways],flug:!!p.flug,zaehlt,old:save.best};last.best=zaehlt&&(save.best===null||p.t<save.best);if(last.best){save.best=p.t;save.rec=p.rec}earn({bot:schnell?1:0,boss:prog.boss+(schnell?p.chef||0:0)});
   if(zaehlt)merkRekord(p.t,enc(p.log));if(zaehlt&&(!save.up||p.t<save.up.t-1e-9)){save.up={t:p.t,log:enc(p.log)};board.rank=ZAEHLT?'prüfe':null;report()}else if(why&&zaehlt)report();store()}
 // Ändert dieser Lauf etwas am Fortschritt? Dann erfährt es der Server auch, wenn die Zeit schlecht war oder man abbricht
-const neues=()=>p.found||!prog.days.includes(DAY)||p.chef&&prog.boss<10;
-function verlassen(){if(mode!=='run'||p.end||p.t<8||p.t>ZU_LANG||!neues())return;earn({boss:prog.boss+(p.chef||0),ways:save.ways.length>=S.IDS.length?1:0});report()}
+const neues=()=>p.found;
+function verlassen(){if(mode!=='run'||p.end||p.t<8||p.t>ZU_LANG||!neues())return;earn({});report()}
 function goHome(real){const a=fin.t;slow=calm?1:home.slow(fin,a);fin.t+=real*slow;home.step(fin,fin.t);if(fin.t<fin.door&&fin.dh)me.g.rotation.y+=fin.dh*(1-ease(clamp(fin.t/.35,0,1)));
   for(const e of home.events(fin,a,fin.t)){home.fx(e,fin,{foam,bits,rnd});if(e==='salto')snd.noise(1300,.28,.5,'bandpass');if(e==='rumms'){shake=.7;snd.noise(180,.4,1.1);snd.noise(1800,.12,.3);snd.tone(80,.4,.7,34,'sine');snd.tone(2100,.16,.1,1700,'triangle',.05)}if(e==='tür'){shake=1;snd.noise(600,.5,1.1);snd.noise(2600,.3,.6);snd.tone(120,.35,.6,45,'square')}if(e==='platsch'){shake=.8;snd.noise(240,.35,1.1);snd.tone(100,.3,.6,45,'sine');snd.noise(900,.8,.35,'bandpass')}if(e==='bonk'){shake=.5;snd.tone(190,.16,.6,90,'triangle');snd.noise(500,.1,.5)}if(e==='rollt')snd.noise(700,.9,.18,'bandpass');if(e==='couch'){shake=.8;snd.noise(260,.45,1.2);snd.tone(95,.4,.7,38,'sine');snd.tone(210,.35,.3,520,'sine',.05)}if(e==='bier'){snd.tone(340,.07,.5,900,'sine');snd.tone(2300,.14,.12,1900,'triangle',.02);snd.noise(5200,.7,.22,'highpass')}}
   const y0=S.HOME.y||0;tmp.copy(fin.p);blob.visible=fin.t<fin.land;blob.position.set(tmp.x,y0+.1,tmp.z);snd.mix(fin.t<fin.door?fin.sp:0,false,fin.t>=fin.door);
   if(fin.t<fin.door-.03){chase(real,tmp.x,y0,tmp.z,Math.PI/2+fin.dh*(1-ease(clamp(fin.t/.35,0,1))),fin.sp);return}
-  const f=home.cam(fin,fin.t,innerHeight>innerWidth,eye,tgt),sh=calm?0:shake*.08;eye.x+=rnd(sh);eye.y+=rnd(sh);cam.position.copy(eye);cam.up.set(0,1,0);cam.lookAt(tgt);F=f;cam.fov=f;cam.updateProjectionMatrix()}
-function results(){const opp=rival?rival.name:'Der Praktikant',ot=rival?rival.run.t:bot.t,d=last.t-ot,n=(a,e,m)=>a+' '+(a===1?e:m);
-  $('etitle').textContent=last.best&&last.old!==null?'Neuer Bestlauf!':last.flug?'Bauchlandung!':look.name?look.name+' hat Feierabend!':'Feierabend!';$('ebig').textContent=fmt(last.t)+' s';
-  $('etext').textContent=!last.zaehlt?'Ab zwei Minuten zählt die Zeit nicht mehr.':d<0?opp+' ist noch im Büro.':opp+' war '+fmt(d)+' s früher da.';
-  const L=[['Platz heute',''],['Bestzeit heute',save.best===null?'noch offen':fmt(save.best)+' s'],['Spitze',Math.round(spitze*3.6)+' km/h'],['Unterwegs',n(last.tricks,'Trick','Tricks')+', '+n(last.crashes,'Sturz','Stürze')],['Orte entdeckt',save.ways.length+' von '+S.IDS.length]];
+  const f=home.cam(fin,fin.t,innerHeight>innerWidth,eye,tgt,QUER.matches),sh=calm?0:shake*.08;eye.x+=rnd(sh);eye.y+=rnd(sh);cam.position.copy(eye);cam.up.set(0,1,0);cam.lookAt(tgt);F=f;cam.fov=f;cam.updateProjectionMatrix()}
+function results(){const opp=rival?rival.name:t('Der Praktikant'),ot=rival?rival.run.t:bot.t,d=last.t-ot,n=(a,e,m)=>t(a===1?e:m,a);
+  $('etitle').textContent=last.best&&last.old!==null?t('Neuer Bestlauf!'):last.flug?t('Bauchlandung!'):look.name?t('{0} hat Feierabend!',look.name):t('Feierabend!');$('ebig').textContent=t('{0} s',fmt(last.t));
+  $('etext').textContent=!last.zaehlt?t('Ab zwei Minuten zählt die Zeit nicht mehr.'):(d<0?t('{0} ist noch im Büro.',opp):t('{0} war {1} s früher da.',opp,fmt(d)))+(sieg()?'':' '+t('Schlag den Praktikanten, dann zählt der Tag für Belohnungen.'));
+  const L=[[t('Platz heute'),''],[t('Bestzeit heute'),save.best===null?t('noch offen'):t('{0} s',fmt(save.best))],[t('Spitze'),Math.round(spitze*3.6)+' km/h'],[t('Unterwegs'),n(last.tricks,'{0} Trick','{0} Tricks')+', '+n(last.crashes,'{0} Sturz','{0} Stürze')],[t('Orte entdeckt'),t('{0} von {1}',save.ways.length,S.IDS.length)]];
   $('elist').replaceChildren(...L.flatMap(([a,b],i)=>{const t=document.createElement('dt'),d=document.createElement('dd');t.textContent=a;d.textContent=b;if(!i)d.id='rank';return[t,d]}));
   $('sign').hidden=!(!look.name&&save.up);$('nick2').value='';show('end');uebersicht($('eplan'),last.rec);$('end').classList.add('lock');setTimeout(()=>$('end').classList.remove('lock'),380);drawRank();drawNews();eng()}
 // Wenig Platz: mit Neuigkeiten oder Namensfeld bleibt die Übersicht weg
@@ -170,33 +174,33 @@ function startFilm(log,who=null){snd.audio();if(who)wear(who.look);p=S.newRun();
 function endFilm(){const w=film.who;film=null;snd.mix(0,false,true);wehen(0);if(w){wear(look);toPanel(w.zu||'board')}else{p=S.newRun();mode='rest';p.x=S.HOME.gate;p.rec=last.rec;if(crash){crash.end();crash=null}if(!fin){fin=home.begin(me,{s:home.FINISH,x:0,y:0,v:20,vy:0});fin.t=5;fin.dh=0;home.step(fin,5)}show('end')}}
 // Kamerafahrt der eigenen Bestzeit. Wer auf einem anderen Gerät gefahren ist, bekommt seinen heutigen Lauf vom Server
 const meiner=()=>rekord||rowsOf(DAY).find(e=>e.mine&&!(save.up&&Math.abs(save.up.t-e.t)<1e-6))||null;
-function drawBest(){const m=meiner();$('best').hidden=!m;if(m)$('bestt').textContent=fmt(m.t)+' s'}
-$('best').onclick=async e=>{e.currentTarget.blur();const m=meiner(),wer={name:look.name||'Meine Bestzeit',look,zu:'main'};if(!m||$('start').disabled)return;snd.audio();if(m===rekord){startFilm(dec(m.log),wer);return}
-  $('bestt').textContent='lädt …';await fetchRun(m,(run,log)=>{if(!$('main').hidden)startFilm(dec(log),wer)});if(mode==='menu')$('bestt').textContent=board.runs.has(m.id+m.t)?fmt(m.t)+' s':'gerade nicht verfügbar'};
+function drawBest(){const m=meiner();$('best').hidden=!m;if(m)$('bestt').textContent=t('{0} s',fmt(m.t))}
+$('best').onclick=async e=>{e.currentTarget.blur();const m=meiner(),wer={name:look.name||t('Meine Bestzeit'),look,zu:'main'};if(!m||$('start').disabled)return;snd.audio();if(m===rekord){startFilm(dec(m.log),wer);return}
+  $('bestt').textContent=t('lädt …');await fetchRun(m,(run,log)=>{if(!$('main').hidden)startFilm(dec(log),wer)});if(mode==='menu')$('bestt').textContent=board.runs.has(m.id+m.t)?t('{0} s',fmt(m.t)):t('gerade nicht verfügbar')};
 function toPanel(n){reset();p=S.newRun();mode='menu';gBot.g.visible=gOwn.g.visible=false;wehen(0);show('menu');panel(n)}
 // Übersichtskarte mit gefahrenem Weg und Ortsnamen
 const {MW,MH,SW,SH,sx,sz,GX,bild:kartenbild}=welt.plan;for(const i of['smap','eplan']){const c=$(i);[c.width,c.height]=i==='smap'?[SW,SH]:[MW,MH]}
 function uebersicht(cv,rec){const c=cv.getContext('2d');c.clearRect(0,0,MW,MH);c.drawImage(kartenbild,0,0);if(rec){c.lineWidth=15;c.lineJoin='round';c.strokeStyle='#fff';c.beginPath();rec.forEach(q=>c.lineTo(sx(q[0]),sz(q[1])));c.stroke();c.lineWidth=8;c.strokeStyle='#e02b20';c.stroke()}
-  c.font=`800 ${GX>800?34:24}px "Barlow Condensed","Arial Narrow",sans-serif`;c.textAlign='center';for(const [t,x,z] of S.M.LABEL){c.lineWidth=5;c.lineJoin='round';c.strokeStyle='rgba(42,28,43,.85)';c.strokeText(t,sx(x),sz(z)+7);c.fillStyle='#fff';c.fillText(t,sx(x),sz(z)+7)}}
+  c.font=`800 ${GX>800?34:24}px "Barlow Condensed","Arial Narrow",sans-serif`;c.textAlign='center';for(const [ort,x,z] of S.M.LABEL){const n=t(ort);c.lineWidth=5;c.lineJoin='round';c.strokeStyle='rgba(42,28,43,.85)';c.strokeText(n,sx(x),sz(z)+7);c.fillStyle='#fff';c.fillText(n,sx(x),sz(z)+7)}}
 
 /* ---------- Bestenliste ---------- */
 const lookOf=a=>Object.fromEntries(LK.map((k,i)=>[k,Number.isInteger(a?.[i])&&a[i]>=0&&a[i]<OPT[k].length?a[i]:0]));
 const board={state:first?'on':'off',tab:DAY,sel:null,day:{[DAY]:first,[YDAY]:null},uid:first?.me?.id||null,rank:first?.rank||null,runs:new Map,busy:''};
-function rowsOf(day){const d=board.day[day],today=day===DAY,L=(d?.top||[]).map((e,i)=>({id:e.id,t:e.t,name:e.name||'Namenlos',look:lookOf(e.look),no:i+1,mine:e.id===board.uid}));
-  if(today&&save.up&&!L.some(e=>e.mine))L.push({id:'me',t:save.up.t,name:look.name||'Du',look,no:Number.isInteger(board.rank)?board.rank:'–',mine:true});
-  if(d||today)L.push({id:'bot',t:today?bot.t:d.bot,name:'Praktikant',no:'Bot',look:INTERN});return L.sort((a,b)=>a.t-b.t)}
-function drawRank(){const e=$('rank');if(!e)return;const h=board.day[DAY]?.home||0;e.textContent=!ZAEHLT?'zählt nicht':board.rank==='prüfe'?'wird geprüft …':board.rank==='abgelehnt'?'nicht bestätigt':Number.isInteger(board.rank)?board.rank+' von '+Math.max(h,board.rank):!save.up?'noch offen':'gerade offline'}
+function rowsOf(day){const d=board.day[day],today=day===DAY,L=(d?.top||[]).map((e,i)=>({id:e.id,t:e.t,name:e.name||t('Namenlos'),look:lookOf(e.look),no:i+1,mine:e.id===board.uid}));
+  if(today&&save.up&&!L.some(e=>e.mine))L.push({id:'me',t:save.up.t,name:look.name||t('Du'),look,no:Number.isInteger(board.rank)?board.rank:'–',mine:true});
+  if(d||today)L.push({id:'bot',t:today?bot.t:d.bot,name:t('Praktikant'),no:t('Bot'),look:INTERN});return L.sort((a,b)=>a.t-b.t)}
+function drawRank(){const e=$('rank');if(!e)return;const h=board.day[DAY]?.home||0;e.textContent=!ZAEHLT?t('zählt nicht'):board.rank==='prüfe'?t('wird geprüft …'):board.rank==='abgelehnt'?t('nicht bestätigt'):Number.isInteger(board.rank)?t('{0} von {1}',board.rank,Math.max(h,board.rank)):!save.up?t('noch offen'):t('gerade offline')}
 function drawBoard(){drawRank();if($('board').hidden)return;const day=board.tab,today=day===DAY,rows=rowsOf(day);
   if(!rows.some(x=>x.id===board.sel))board.sel=null;
-  $('list').replaceChildren(...rows.map(e=>{const li=document.createElement('li'),b=document.createElement('button');b.className=(e.mine?'mine ':'')+(e.id===board.sel?'sel':'');b.disabled=!today;b.setAttribute('aria-pressed',e.id===board.sel);for(const [t,k] of[[e.no,'no'],[e.name,'nm'],[fmt(e.t)+' s','tm']]){const q=document.createElement('span');q.className=k;q.textContent=t;b.append(q)}b.onclick=()=>{board.sel=board.sel===e.id?null:e.id;drawBoard()};li.append(b);return li}));
+  $('list').replaceChildren(...rows.map(e=>{const li=document.createElement('li'),b=document.createElement('button');b.className=(e.mine?'mine ':'')+(e.id===board.sel?'sel':'');b.disabled=!today;b.setAttribute('aria-pressed',e.id===board.sel);for(const [w,k] of[[e.no,'no'],[e.name,'nm'],[t('{0} s',fmt(e.t)),'tm']]){const q=document.createElement('span');q.className=k;q.textContent=w;b.append(q)}b.onclick=()=>{board.sel=board.sel===e.id?null:e.id;drawBoard()};li.append(b);return li}));
   $('tday').setAttribute('aria-pressed',today);$('yday').setAttribute('aria-pressed',!today);
-  const s=rows.find(x=>x.id===board.sel);$('pick').hidden=!s;if(s){$('duel').textContent=board.busy||(s.id==='bot'?'Gegen den Bot':s.mine?'Selbst schlagen':'Gegen '+s.name);
+  const s=rows.find(x=>x.id===board.sel);$('pick').hidden=!s;if(s){$('duel').textContent=board.busy||(s.id==='bot'?t('Gegen den Bot'):s.mine?t('Selbst schlagen'):t('Gegen {0}',s.name));
     $('duel').onclick=()=>{snd.audio();if(s.id==='bot'||s.mine){rival=null;start()}else fetchRun(s,run=>{rival={name:s.name,run,look:s.look};start()})};
     $('watch').onclick=()=>{snd.audio();fetchRun(s,(run,log)=>startFilm(dec(log),s))}}
-  const d=board.day[day];$('bnote').textContent=board.note||(board.state==='off'?'Keine Verbindung. Du siehst nur deine eigene Zeit.':!d?'Zeiten werden geladen …':rows.length<2?(today?'Noch niemand im Ziel. Wer zuerst ankommt, steht ganz oben.':'Für gestern gibt es hier keine Zeiten.'):today?(d.tries?'Heute '+d.tries.toLocaleString('de')+' Versuche, '+d.home+' im Ziel. ':'')+'Tippe auf eine Zeit, um gegen sie zu fahren oder den Lauf anzusehen.':'Gestern: '+d.tries.toLocaleString('de')+' Versuche, '+d.home+' im Ziel.')}
+  const d=board.day[day],zahl=()=>[d.tries.toLocaleString(LOC),d.home];$('bnote').textContent=board.note||(board.state==='off'?t('Keine Verbindung. Du siehst nur deine eigene Zeit.'):!d?t('Zeiten werden geladen …'):rows.length<2?t(today?'Noch niemand im Ziel. Wer zuerst ankommt, steht ganz oben.':'Für gestern gibt es hier keine Zeiten.'):today?(d.tries?t('Heute {0} Versuche, {1} im Ziel.',...zahl())+' ':'')+t('Tippe auf eine Zeit, um gegen sie zu fahren oder den Lauf anzusehen.'):t('Gestern: {0} Versuche, {1} im Ziel.',...zahl()))}
 // Geister lädt das Spiel erst, wenn jemand sie sehen will, und rechnet sie hier nach
 async function fetchRun(e,then){if(e.id==='bot')return then(bot,plan.BOTS[botNr(DAY,plan.BOTS.length)][0]);const k=e.id+e.t;if(board.busy)return;
-  if(!board.runs.has(k)){let log=e.mine?save.up?.log:null;if(!log||Math.abs(save.up.t-e.t)>1e-6){board.busy='Lädt …';drawBoard();try{log=(await api('/log?karte='+KARTE+'&id='+encodeURIComponent(e.id))).log}catch(x){log=null}board.busy=''}const run=log&&resim(log);if(!run){board.note='Dieser Lauf lässt sich gerade nicht laden.';drawBoard();board.note='';return}board.runs.set(k,[run,log])}
+  if(!board.runs.has(k)){let log=e.mine?save.up?.log:null;if(!log||Math.abs(save.up.t-e.t)>1e-6){board.busy=t('Lädt …');drawBoard();try{log=(await api('/log?karte='+KARTE+'&id='+encodeURIComponent(e.id))).log}catch(x){log=null}board.busy=''}const run=log&&resim(log);if(!run){board.note=t('Dieser Lauf lässt sich gerade nicht laden.');drawBoard();board.note='';return}board.runs.set(k,[run,log])}
   if(mode==='menu')then(...board.runs.get(k))}
 async function refresh(){try{const o=await api('/day?karte='+KARTE);if(o.day!==DAY)return;board.day[DAY]=o;board.state='on';if(o.me){adopt(o.me);board.uid=o.me.id;if(o.rank||board.rank!=='abgelehnt')board.rank=o.rank}}catch(e){if(!board.day[DAY])board.state='off'}drawBoard();if(!$('main').hidden){drawStreak();drawBest()}}
 async function loadY(){if(board.day[YDAY])return;try{board.day[YDAY]=await api('/yesterday?karte='+KARTE)}catch(e){board.state='off'}drawBoard()}
@@ -216,11 +220,11 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&tries>0&&f
 addEventListener('online',send);
 
 /* ---------- Spielstand mitnehmen ---------- */
-function drawSync(){$('mycode').textContent=CODE||'Fahr erst einen Lauf, dann bekommst du einen Code.';$('copy').hidden=$('wipe').hidden=!CODE;$('snote').textContent='';$('wipe').textContent='Meine Daten löschen';$('other').value=''}
-$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(CODE);$('snote').textContent='Kopiert.'}catch(e){$('snote').textContent='Kopieren klappt hier nicht. Schreib dir den Code ab.'}};
-$('take').onclick=async()=>{const c=$('other').value.trim(),old=CODE;if(!c)return $('other').focus();CODE=c;$('snote').textContent='Wird geprüft …';try{const o=await api('/day?karte='+KARTE);if(!o.me)throw 0;write('feierabend:code',c);write('feierabend:look',null);write('feierabend:prog',null);write('feierabend:queue',null);write(KEY,null);location.reload()}catch(e){CODE=old;$('snote').textContent=e?.status||e===0?'Diesen Code gibt es nicht. Prüf ihn noch einmal.':'Keine Verbindung. Versuch es gleich noch einmal.'}};
-let sure=0;$('wipe').onclick=async()=>{if(Date.now()-sure>6000){sure=Date.now();$('wipe').textContent='Wirklich alles löschen?';return}try{await api('/me',{method:'DELETE'})}catch(e){if(e.status!==401){$('snote').textContent='Keine Verbindung. Es wurde nichts gelöscht.';return}}try{for(const k of Object.keys(localStorage))if(k.startsWith('feierabend:'))localStorage.removeItem(k)}catch(e){}location.reload()};
-$('share').onclick=async e=>{e.currentTarget.blur();const o={title:document.title,text:'Ich hatte heute in '+fmt(last.t)+' s Feierabend. Schaffst du das schneller?',url:location.origin};try{if(navigator.share)await navigator.share(o);else{await navigator.clipboard.writeText(o.text+' '+o.url);$('share').textContent='Link kopiert';setTimeout(()=>$('share').textContent='Teilen',1800)}}catch(x){}};
+function drawSync(){$('mycode').textContent=CODE||t('Fahr erst einen Lauf, dann bekommst du einen Code.');$('copy').hidden=$('wipe').hidden=!CODE;$('snote').textContent='';$('wipe').textContent=t('Meine Daten löschen');$('other').value=''}
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(CODE);$('snote').textContent=t('Kopiert.')}catch(e){$('snote').textContent=t('Kopieren klappt hier nicht. Schreib dir den Code ab.')}};
+$('take').onclick=async()=>{const c=$('other').value.trim(),old=CODE;if(!c)return $('other').focus();CODE=c;$('snote').textContent=t('Wird geprüft …');try{const o=await api('/day?karte='+KARTE);if(!o.me)throw 0;write('feierabend:code',c);write('feierabend:look',null);write('feierabend:prog',null);write('feierabend:queue',null);write(KEY,null);location.reload()}catch(e){CODE=old;$('snote').textContent=e?.status||e===0?t('Diesen Code gibt es nicht. Prüf ihn noch einmal.'):t('Keine Verbindung. Versuch es gleich noch einmal.')}};
+let sure=0;$('wipe').onclick=async()=>{if(Date.now()-sure>6000){sure=Date.now();$('wipe').textContent=t('Wirklich alles löschen?');return}try{await api('/me',{method:'DELETE'})}catch(e){if(e.status!==401){$('snote').textContent=t('Keine Verbindung. Es wurde nichts gelöscht.');return}}try{for(const k of Object.keys(localStorage))if(k.startsWith('feierabend:'))localStorage.removeItem(k)}catch(e){}location.reload()};
+$('share').onclick=async e=>{e.currentTarget.blur();const o={title:document.title,text:t('Ich hatte heute in {0} s Feierabend. Schaffst du das schneller?',fmt(last.t)),url:location.origin+location.pathname};try{if(navigator.share)await navigator.share(o);else{await navigator.clipboard.writeText(o.text+' '+o.url);$('share').textContent=t('Link kopiert');setTimeout(()=>$('share').textContent=t('Teilen'),1800)}}catch(x){}};
 
 /* ---------- Eingabe ---------- */
 // Links gibt es nur Schub. Der rechte Daumen lenkt, springt und macht Tricks. Gelenkt wird mit "joy" (Joystick), "drag" (ziehen dreht den Stuhl) oder "btn" (Pfeiltasten), feel 0 ruhig, 1 normal, 2 direkt
@@ -233,7 +237,7 @@ const steer=()=>{const k2=(inp.r?1:0)-(inp.l?1:0);if(k2)return k2;if(!coarse)ret
 // Die Physik macht aus Trick plus Lenken über .3 eine seitliche Schraube. Die gibt es im Spiel nicht mehr, deshalb bleibt das Lenken in diesem Moment darunter
 const lenk=()=>{const s=steer();return inp.tk||p.tb>0?clamp(s,-.3,.3):s};
 const fire=()=>inp.u||inp.ff,brake=()=>inp.dn||inp.ry>.86&&Math.abs(inp.raw)<.75;
-const knob=()=>{if(!coarse)return;const on=inp.id!==null&&pref.m==='joy';st.classList.toggle('on',on);st.style.left=on?inp.ax-56+'px':'';st.style.top=on?inp.ay-56+'px':'';st.style.bottom=st.style.right=on?'auto':'';st.firstElementChild.style.transform=`translate(${(on?inp.raw:0)*46}px,${(on?Math.max(0,inp.ry):0)*40}px)`;};
+const knob=()=>{if(!coarse)return;const on=inp.id!==null&&pref.m==='joy',h=on?hud.getBoundingClientRect():null;st.classList.toggle('on',on);st.style.left=on?inp.ax-h.left-56+'px':'';st.style.top=on?inp.ay-h.top-56+'px':'';st.style.bottom=st.style.right=on?'auto':'';st.firstElementChild.style.transform=`translate(${(on?inp.raw:0)*46}px,${(on?Math.max(0,inp.ry):0)*40}px)`;};
 const press=d=>{if(d!==inp.dir){inp.dir=d;inp.d0=p.t}pad.querySelectorAll('i').forEach((b,i)=>b.classList.toggle('on',d===(i?1:-1)))},lr=e=>{const b=pad.getBoundingClientRect();return e.clientX<b.left+b.width/2?-1:1};
 const ready=()=>mode==='rest',skip=()=>mode==='done'&&fin?.t>.8&&!!(endAt=.001); // Tippen im Finale zeigt sofort das Ergebnis
 const lauf=()=>['run','done','rest'].includes(mode);
@@ -262,29 +266,29 @@ for(const t of['pointerup','pointercancel'])addEventListener(t,e=>{if(e.pointerI
 const los=()=>{Object.assign(inp,{l:false,r:false,u:false,dn:false,ff:false,tk:false,drag:0,raw:0,ry:0,id:null,fid:null});press(0);knob()};
 addEventListener('blur',los);
 addEventListener('contextmenu',e=>e.preventDefault());
-document.addEventListener('touchmove',e=>{if(!e.target.closest?.('#list,#tiles,#cats,#end .card'))e.preventDefault()},{passive:false});
+document.addEventListener('touchmove',e=>{if(!e.target.closest?.('#list,#tiles,#cats,.card'))e.preventDefault()},{passive:false});
 
 /* ---------- Menüs ---------- */
 /* Look: jeder Knopf schaltet eine Stufe weiter */
 const CATS=[['Haare','cut','hair'],['Gesicht','face','skin'],['Kopf','extra'],['Outfit','fit','shirt'],['Sitz','seat','chair'],['Antrieb','fuel']];
-let cat=0,tryOn=null;const need=l=>l.d?l.d+' Tage in Folge mitfahren':FEAT[l.a];
+let cat=0,tryOn=null;const need=l=>l.d?t('{0} Tage in Folge den Praktikanten schlagen',l.d):t(FEAT[l.a]);
 const LOCKSVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0110 0v3" fill="none" stroke="currentColor" stroke-width="2.6"/><rect x="4.5" y="10.5" width="15" height="10.5" rx="2" fill="currentColor"/></svg>';
-$('cats').innerHTML=CATS.map(([n],i)=>`<button data-c="${i}">${n}</button>`).join('');
+$('cats').innerHTML=CATS.map(([n],i)=>`<button data-c="${i}">${t(n)}</button>`).join('');
 for(const b of $('cats').children)b.onclick=()=>{cat=+b.dataset.c;tryOn=null;$('tiles').scrollTop=0;drawLook()};
 function drawLook(){const [,k,ck]=CATS[cat],top=$('tiles').scrollTop;for(const b of $('cats').children)b.setAttribute('aria-pressed',+b.dataset.c===cat);
-  $('tiles').innerHTML=OPT[k].map((n,i)=>{const l=LOCK[k]?.[i],o=owned(k,i);return`<button data-i="${i}" class="${o?'':'shut'}" aria-pressed="${tryOn?tryOn.i===i:look[k]===i}"><span>${n}</span>${o?'':`<small>${LOCKSVG}${l.d?l.d+' Tage':'Aufgabe'}</small>`}</button>`}).join('');$('tiles').scrollTop=top;
+  $('tiles').innerHTML=OPT[k].map((n,i)=>{const l=LOCK[k]?.[i],o=owned(k,i);return`<button data-i="${i}" class="${o?'':'shut'}" aria-pressed="${tryOn?tryOn.i===i:look[k]===i}"><span>${t(n)}</span>${o?'':`<small>${LOCKSVG}${l.d?t('{0} Tage',l.d):t('Aufgabe')}</small>`}</button>`}).join('');$('tiles').scrollTop=top;
   for(const b of $('tiles').children)b.onclick=()=>{const i=+b.dataset.i;if(owned(k,i)){look[k]=i;tryOn=null;keepLook()}else tryOn={k,i};drawLook()};
-  $('dots').innerHTML=ck?OPT[ck].map((v,i)=>`<button data-i="${i}" aria-label="Farbe ${i+1}" aria-pressed="${look[ck]===i}" style="background:${v}"></button>`).join(''):'';$('dots').hidden=!ck;
+  $('dots').innerHTML=ck?OPT[ck].map((v,i)=>`<button data-i="${i}" aria-label="${t('Farbe {0}',i+1)}" aria-pressed="${look[ck]===i}" style="background:${v}"></button>`).join(''):'';$('dots').hidden=!ck;
   for(const b of $('dots').children)b.onclick=()=>{look[ck]=+b.dataset.i;keepLook();drawLook()};
-  const l=tryOn&&LOCK[tryOn.k][tryOn.i];$('lnote').textContent=l?'Nur anprobiert. So schaltest du „'+OPT[tryOn.k][tryOn.i]+'“ frei: '+need(l)+(l.a==='boss'?' (bisher '+prog.boss+')':'')+'.':'Wische über die Figur, um sie zu drehen.';
+  const l=tryOn&&LOCK[tryOn.k][tryOn.i];$('lnote').textContent=l?t('Nur anprobiert. So schaltest du „{0}“ frei: {1}.',t(OPT[tryOn.k][tryOn.i]),l.a==='boss'?t('{0} (bisher {1})',need(l),prog.boss):need(l)):t('Wische über die Figur, um sie zu drehen.');
   wear(tryOn?{...look,[tryOn.k]:tryOn.i}:look)}
 $('dice').onclick=()=>{tryOn=null;for(const k of LK){const f=OPT[k].map((_,i)=>i).filter(i=>owned(k,i));look[k]=f[Math.random()*f.length|0]}keepLook();drawLook()};
 // Serie im Menü: die letzten 7 Tage und die nächste Belohnung
-const days=n=>n===1?'1 Tag':n+' Tage';
+const days=n=>n===1?t('1 Tag'):t('{0} Tage',n);
 function drawStreak(){const n=streak(),today=prog.days.includes(DAY),next=ITEMS.filter(x=>x.d>prog.max).sort((a,b)=>a.d-b.d)[0];let d=DAY,L=[];for(let i=0;i<7;i++){L.unshift(d);d=before(d)}
-  $('week').innerHTML=L.map(d=>`<i class="${prog.days.includes(d)?'hit':''}${d===DAY?' now':''}">${['So','Mo','Di','Mi','Do','Fr','Sa'][asDay(d).getDay()]}</i>`).join('');
-  $('serie').textContent=(n?days(n)+' in Folge. ':'')+(!today?(n?'Fahr heute mit, sonst reißt deine Serie.':'Fahr heute mit und starte eine Serie.'):next?'Noch '+days(next.d-n)+' bis „'+next.name+'“.':'Du hast alles freigeschaltet.')}
-function drawNews(){const e=$('news');e.hidden=!news.length;if(!news.length)return;$('newst').textContent='Neu freigeschaltet: '+news.map(x=>x.name).join(' und ')}
+  $('week').innerHTML=L.map(d=>`<i class="${prog.days.includes(d)?'hit':''}${d===DAY?' now':''}">${t(['So','Mo','Di','Mi','Do','Fr','Sa'][asDay(d).getDay()])}</i>`).join('');
+  $('serie').textContent=(n?t('{0} in Folge.',days(n))+' ':'')+(!today?t(n?'Schlag heute den Praktikanten, sonst reißt deine Serie.':'Schlag heute den Praktikanten und starte eine Serie.'):next?t('Noch {0} bis „{1}“.',days(next.d-n),next.name):t('Du hast alles freigeschaltet.'))}
+function drawNews(){const e=$('news');e.hidden=!news.length;if(!news.length)return;$('newst').textContent=t('Neu freigeschaltet: {0}',news.map(x=>x.name).join(t(' und ')))}
 $('newsgo').onclick=e=>{e.currentTarget.blur();for(const x of news)look[x.k]=x.i;cat=Math.max(0,CATS.findIndex(c=>c[1]===news[0]?.k));news=[];keepLook();post();toPanel('look')};
 $('nick').value=look.name;$('nick').oninput=e=>{look.name=e.target.value.trim().slice(0,14);keepLook()};
 let turn=0;const panel=n=>{for(const i of['main','look','board','sync'])$(i).hidden=i!==n;$('head').hidden=n!=='main';tryOn=null;turn=0;drawLook();drawStreak();drawBest();if(n==='sync')drawSync();if(n==='board'){board.tab=DAY;drawBoard();refresh()}};
@@ -299,8 +303,8 @@ let how=read('feierabend:how3')==='1';
 function showHow(){show('hud','how');hud.classList.add('how');drawPref()}
 function drawPref(){for(const b of document.querySelectorAll('#how [data-m]'))b.setAttribute('aria-pressed',b.dataset.m===pref.m);for(const b of document.querySelectorAll('#how [data-f]'))b.setAttribute('aria-pressed',+b.dataset.f===pref.feel);
   st.hidden=!coarse||pref.m!=='joy';pad.hidden=!coarse||pref.m!=='btn';$('zug').hidden=!coarse||pref.m!=='drag';fb.hidden=!coarse;
-  $('howlinks').textContent='Halten gibt Schub, egal wo';
-  $('howtxt').textContent=(pref.m==='btn'?'Pfeil halten lenkt.':pref.m==='drag'?'Ziehen lenkt.':'Auflegen und lenken.')+' Hochwischen springt. In der Luft gibt hoch oder runter einen Salto. Langsam runterziehen bremst'}
+  $('howlinks').textContent=t('Halten gibt Schub, egal wo');
+  $('howtxt').textContent=t(pref.m==='btn'?'Pfeil halten lenkt.':pref.m==='drag'?'Ziehen lenkt.':'Auflegen und lenken.')+' '+t('Hochwischen springt. In der Luft gibt hoch oder runter einen Salto. Langsam runterziehen bremst');for(const w of winke)w.textContent=t('▲ Sprung')}
 for(const b of document.querySelectorAll('#how .seg button'))b.onclick=()=>{if(b.dataset.m)pref.m=b.dataset.m;else pref.feel=+b.dataset.f;try{localStorage.setItem('feierabend:steer',JSON.stringify(pref))}catch(e){}drawPref()};
 $('endHow').onclick=e=>{e.currentTarget.blur();showHow()};$('endHow').hidden=!coarse;drawPref();
 $('howgo').onclick=e=>{e.currentTarget.blur();how=true;write('feierabend:how3','1');start()};$('howto').onclick=()=>showHow();$('howto').hidden=!coarse;$('keys').hidden=coarse;drawBest();
@@ -370,12 +374,12 @@ const marke=(()=>{const c=document.createElement('canvas');c.width=96;c.height=1
 
 /* ---------- Schleife ---------- */
 const mm=$('smap').getContext('2d'),arrow=$('ziel').firstElementChild,dist=$('ziel').lastElementChild;let hudT=0;
-let winkt=false;function drawHud(){$('clock').textContent=fmt(p.t);{const e=$('kmh');e.style.transform=`scale(${(1+tempo*.45).toFixed(3)})`;e.style.color=tempo>.82?'#ffd23f':''}$('kmhv').textContent=p.down>0?0:Math.round(S.speed(p)*3.6);fb.style.setProperty('--p',p.pr.toFixed(0));fb.classList.toggle('on',p.fire);fb.classList.toggle('empty',p.empty);{const l=luft();if(l!==winkt){winkt=l;for(const w of winke){w.textContent=l?'▲ Salto':'▲ Sprung';w.classList.toggle('an',l)}}}
+let winkt=false;function drawHud(){$('clock').textContent=fmt(p.t);{const e=$('kmh');e.style.transform=`scale(${(1+tempo*.45).toFixed(3)})`;e.style.color=tempo>.82?'#ffd23f':''}$('kmhv').textContent=p.down>0?0:Math.round(S.speed(p)*3.6);fb.style.setProperty('--p',p.pr.toFixed(0));fb.classList.toggle('on',p.fire);fb.classList.toggle('empty',p.empty);{const l=luft();if(l!==winkt){winkt=l;for(const w of winke){w.textContent=t(l?'▲ Salto':'▲ Sprung');w.classList.toggle('an',l)}}}
   const dx=S.HOME.gate-p.x,dz=(S.HOME.z||0)-p.z;arrow.style.transform=`rotate(${(camH-Math.atan2(dx,dz))}rad)`;dist.textContent=Math.round(Math.hypot(dx,dz))+' m';
   if(++hudT%2)return;mm.clearRect(0,0,SW,SH);mm.globalAlpha=.94;mm.drawImage(kartenbild,0,0,SW,SH);mm.globalAlpha=1;const X=x=>sx(x)*SW/MW,Z=z=>sz(z)*SW/MW,dot=(x,z,r,c)=>{mm.fillStyle=c;mm.strokeStyle='#fff';mm.lineWidth=2.5;mm.beginPath();mm.arc(X(x),Z(z),r,0,TAU);mm.fill();mm.stroke()};
   for(const c of S.CARS){const q=c.at(p.t);mm.fillStyle='#ffc93c';mm.fillRect(X(q.x)-3,Z(q.z)-3,6,6)}dot(S.HOME.gate+16,S.HOME.z||0,7,'#e02b20');if(pb)dot(pb[0],pb[1],5,'#8a6fb5');if(po)dot(po[0],po[1],5,'#3f8f86');
   mm.save();mm.translate(X(p.x),Z(p.z));mm.rotate(Math.PI-p.h);mm.fillStyle='#2a1c2b';mm.strokeStyle='#fff';mm.lineWidth=3;mm.beginPath();mm.moveTo(0,-13);mm.lineTo(9,9);mm.lineTo(0,4);mm.lineTo(-9,9);mm.closePath();mm.stroke();mm.fill();mm.restore();
-  const w=S.area(p.x,p.z);if(w&&w!==where){where=w;if(!$('ort').classList.contains('on'))say(w)}}
+  const w=S.area(p.x,p.z);if(w&&w!==where){where=w;if(!$('ort').classList.contains('on'))say(t(w))}}
 // Geist aus der Aufzeichnung: 20 Punkte je Sekunde
 function geist(g,rec){const i=p.t*20,a=rec[Math.min(rec.length-1,i|0)],b=rec[Math.min(rec.length-1,(i|0)+1)],u=i%1,e=b[3]-a[3],x=lerp(a[0],b[0],u),z=lerp(a[1],b[1],u),far=Math.hypot(b[0]-a[0],b[1]-a[1])>6;pose(g,far?b[0]:x,lerp(a[2],b[2],u),far?b[1]:z,a[3]+e*u,{spin:a[5],flip:a[6],ghost:1});const n=Math.hypot(x-p.x,z-p.z)<2.6;g.g.children.forEach(c=>c.visible=!n&&!a[7]);return a}
 let lift=.24,pb=null,po=null;
@@ -396,15 +400,15 @@ function tick(real){const dt=real*slow;time+=dt;shake=Math.max(0,shake-real*2.2)
   const fx=p.x,fz=p.z,weit=LOOK.weit||230;props.forEach(m=>m.visible=Math.abs(m.position.x-fx)<weit&&Math.abs(m.position.z-fz)<weit);cans.forEach((c,i)=>{if(!p.got.has(i)){c.visible=Math.abs(c.position.x-fx)<weit+40&&Math.abs(c.position.z-fz)<weit+40;c.rotation.y=time*2.4;c.position.y=S.CAN[i].y+.3+Math.sin(time*4+i)*.1}});
   for(const m of tiles)m.visible=Math.hypot(m.userData.at[0]-cam.position.x,m.userData.at[1]-cam.position.z)<m.userData.weit;bild.tick?.(time,p,snd);if(Math.random()<dt*5&&S.HOME.x-cam.position.x<260&&!fin)foam.add(tmp.set(S.HOME.x+5,(S.HOME.y||0)+8.8,(S.HOME.z||0)-3.4),new V(.5+rnd(.3),1.1,rnd(.3)),2.4,.5,1.5,-.25,'#dfe3e6');
   const fy=fin?(S.HOME.y||0)+.05:S.floor(fx,fz,crash?crash.pos.y:p.y);foam.tick(dt,fy);bits.tick(dt,fy);sky.position.copy(cam.position);
-  const port=innerHeight>innerWidth,li=mode==='rest'?(port?.3:.25):mode==='menu'?(port?(!$('main').hidden?.17:!$('look').hidden?.3:.2):.2):0;lift=lerp(lift,li,.12);if(lift>.002)cam.setViewOffset(innerWidth,innerHeight,port?0:innerWidth*lift,port?innerHeight*lift:0,innerWidth,innerHeight);else if(cam.view)cam.clearViewOffset();marke(mode==='run'&&!fin);rend.render(scene,cam)}
+  const port=innerHeight>innerWidth,li=QUER.matches?(mode==='rest'?-.27:mode==='menu'?.23:0):mode==='rest'?(port?.3:.25):mode==='menu'?(port?(!$('main').hidden?.17:!$('look').hidden?.3:.2):.2):0;lift=lerp(lift,li,.12);if(Math.abs(lift)>.002)cam.setViewOffset(innerWidth,innerHeight,port?0:innerWidth*lift,port?innerHeight*lift:0,innerWidth,innerHeight);else if(cam.view)cam.clearViewOffset();marke(mode==='run'&&!fin);rend.render(scene,cam)}
 function frame(t){requestAnimationFrame(frame);const real=Math.min(.05,(t-prev)/1000);prev=t;if(!paused)tick(real)}
 
 /* ---------- Start ---------- */
-$('keys').innerHTML=(coarse?[]:[['← → oder A, D','Drehen'],['Leertaste oder ↑','Löscher gibt Schub'],['↓ oder S','Bremse, rückwärts'],['Umschalt','Springen, in der Luft Salto']]).map(([a,b])=>`<div><b>${a}</b>${b}</div>`).join('');
-$('map').textContent=plan.titel;$('claim').textContent=plan.claim;$('heute').firstChild.data=KARTE===mapOf(DAY)?'Heute: ':'Testkarte: ';
-$('day').textContent=`${DAY%100}.${(DAY/100|0)%100}., Zeit vom Bot: ${fmt(bot.t)} s`+(KARTEN.length>1?`. ${NEXT}`:'')+(first?.tries>9?`. Heute ${first.tries.toLocaleString('de')} Versuche, ${first.home} im Ziel`:'');
+$('keys').innerHTML=(coarse?[]:[['← → oder A, D','Drehen'],['Leertaste oder ↑','Löscher gibt Schub'],['↓ oder S','Bremse, rückwärts'],['Umschalt','Springen, in der Luft Salto']]).map(([a,b])=>`<div><b>${t(a)}</b>${t(b)}</div>`).join('');
+$('map').textContent=t(plan.titel);$('claim').textContent=t(plan.claim);$('heute').firstChild.data=t(KARTE===mapOf(DAY)?'Heute: ':'Testkarte: ');
+$('day').textContent=t('Zu schlagen: der Praktikant mit {0} s',fmt(bot.t));
 // Kartenauswahl für die Testphase. Erscheint, sobald es mehr als eine Karte gibt
-if(TESTPHASE&&KARTEN.length>1){$('karten').hidden=false;$('karten').replaceChildren(...KARTEN.map(k=>{const b=document.createElement('button');b.textContent=k.name;if(k.id===mapOf(DAY)){const s=document.createElement('small');s.textContent='heute dran';b.append(s)}b.setAttribute('aria-pressed',k.id===KARTE);b.onclick=()=>{if(k.id!==KARTE)location.href='/?karte='+k.id};return b}))}
-panel('main');reset();$('start').textContent='Ausstempeln';$('start').disabled=false;gBot.g.visible=gOwn.g.visible=false;
-if(location.hostname==='localhost')window.spiel={get ich(){return me.g},S,T,K,scene,cam,rend,welt,board,inp,pref,look,tick,start,heim,startFilm,wear,wehen,DAY,KARTE,save,get p(){return p},set p(v){p=v},get mode(){return mode},get fin(){return fin},get crash(){return crash},get film(){return film},get last(){return last},get prog(){return prog},get rival(){return rival},set rival(v){rival=v},bot,setCamH:v=>{camH=v;camY=null},setTurn:v=>{turn=v}};
+if(TESTPHASE&&KARTEN.length>1){$('karten').hidden=false;$('karten').replaceChildren(...KARTEN.map(k=>{const b=document.createElement('button');b.textContent=t(k.name);if(k.id===mapOf(DAY)){const s=document.createElement('small');s.textContent=t('heute dran');b.append(s)}b.setAttribute('aria-pressed',k.id===KARTE);b.onclick=()=>{if(k.id!==KARTE)location.href=location.pathname+'?karte='+k.id};return b}))}
+panel('main');reset();$('start').textContent=t('Ausstempeln');$('start').disabled=false;gBot.g.visible=gOwn.g.visible=false;
+if(location.hostname==='localhost')window.spiel={FEHLT,get ich(){return me.g},S,T,K,scene,cam,rend,welt,board,inp,pref,look,tick,start,heim,startFilm,wear,wehen,DAY,KARTE,save,get p(){return p},set p(v){p=v},get mode(){return mode},get fin(){return fin},get crash(){return crash},get film(){return film},get last(){return last},get prog(){return prog},get rival(){return rival},set rival(v){rival=v},bot,setCamH:v=>{camH=v;camY=null},setTurn:v=>{turn=v}};
 send();requestAnimationFrame(t=>{prev=t;frame(t)});

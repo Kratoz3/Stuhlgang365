@@ -3,7 +3,7 @@ const TABU = ['hitler', 'himmler', 'goebbels', 'siegheil', 'heilh', 'nazi', 'ss8
   'fotze', 'hurensohn', 'schlampe', 'wichs', 'arschloch', 'ficken', 'ficker', 'fickdich', 'fickt', 'gefickt', 'schwuchtel', 'missgeburt', 'vergewalt', 'kinderf', 'paedo', 'titten', 'porno', 'sperma', 'fuck', 'bitch', 'whore', 'faggot', 'tranny'];
 // Kurze Wörter, die auch in harmlosen Namen stecken (Thure, Mongolei): nur verboten, wenn sie allein stehen
 const ALLEIN = ['hure', 'huren', 'nutte', 'nutten', 'fick', 'transe', 'spasti', 'spast', 'mongo', 'krueppel', 'pedo', 'penis', 'vagina', 'muschi', 'porn', 'isis', 'cunt', 'slut', 'retard', 'rapist'];
-const KEIN_SPIELER = ['praktikant', 'admin', 'moderator', 'bot', 'system'];
+const KEIN_SPIELER = ['praktikant', 'intern', 'theintern', 'admin', 'moderator', 'bot', 'system'];
 const LEET = {0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', '$': 's', '!': 'i'};
 const flat = s => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 export function cleanName(v) {

@@ -3,7 +3,7 @@
   "name": "stuhlgang365",
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/en", "/en/*"] },
   // Die Datenbank legt Cloudflare beim ersten Veröffentlichen selbst an, die Tabellen legt der Server an
   "d1_databases": [{ "binding": "DB", "database_name": "stuhlgang365" }],
   // Bremse gegen Spam: pro Spieler und pro Anschluss, jeweils je Minute

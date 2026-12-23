@@ -3,6 +3,7 @@ import * as S from '../public/sim.js';
 import {wahl, zaehlt, botNr, KARTEN} from '../public/karten.js';
 import {LADEN} from './karten.js';
 import {OPT, LK, owns} from '../public/items.js';
+import {SEITE} from '../public/sprache.js';
 import {cleanName} from './namen.js';
 
 const json = (o, status = 200, extra = {}) => new Response(JSON.stringify(o), {status, headers: {'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...extra}});
@@ -73,16 +74,16 @@ async function submit(env, p, body) {
   if (!KARTEN.some(k => k.id === karte) || !zaehlt(karte, day)) throw new Stop(409, 'karte');
   const plan = await LADEN[karte](); S.use(plan); const run = S.replay(body.log, true); // use und replay ohne Pause dazwischen, die Karte gilt für alle Anfragen
   if (!run || !run.end && run.t < 7.9) throw new Stop(422, 'lauf');
-  // Auch ein abgebrochener Lauf zählt als Mitfahren, mit allen Orten und Chefs von unterwegs. Eine Zeit gibt es nur im Ziel
-  const done = run.end === 'done', hash = await sha(day + karte + body.log), fresh = hash !== p.lasthash, bot = botOf(plan, day);
-  const days = [...new Set([...list(p.days), day])].sort((a, b) => a - b).slice(-90);
+  // Belohnungen gibt es nur, wenn man schneller ist als der Praktikant: Serientage, umgefahrene Chefs und Leistungen. Entdeckte Orte sammelt auch ein abgebrochener Lauf
+  const done = run.end === 'done', hash = await sha(day + karte + body.log), fresh = hash !== p.lasthash, sieg = done && run.t < botOf(plan, day);
+  const days = [...new Set([...list(p.days), ...(sieg ? [day] : [])])].sort((a, b) => a - b).slice(-90);
   const found = new Set(p.wday === day ? p.wlist.split(',').filter(Boolean) : []); for (const w of run.ways) found.add(karte + '.' + w);
   p.days = JSON.stringify(days); p.best = Math.max(p.best, longest(days)); p.lasthash = hash; p.wday = day; p.wlist = [...found].join(',');
-  if (fresh) p.boss = Math.min(999, p.boss + [...run.gone].filter(i => plan.PROP[i].k === 'boss').length);
-  if (done && run.t < bot) p.bot = 1;
-  if (Object.keys(plan.PLACE).every(w => found.has(karte + '.' + w))) p.ways = 1;
-  const tasks = [env.DB.prepare('UPDATE players SET days=?,best=?,lasthash=?,wday=?,wlist=?,boss=?,bot=?,ways=?,seen=? WHERE id=?').bind(p.days, p.best, p.lasthash, p.wday, p.wlist, p.boss, p.bot, p.ways, n.day, p.id)];
+  if (fresh && sieg) p.boss = Math.min(999, p.boss + [...run.gone].filter(i => plan.PROP[i].k === 'boss').length);
   const old = await env.DB.prepare('SELECT t FROM laeufe WHERE day=? AND karte=? AND player=?').bind(day, karte, p.id).first();
+  if (sieg) p.bot = 1;
+  if ((sieg || old && old.t < botOf(plan, day)) && Object.keys(plan.PLACE).every(w => found.has(karte + '.' + w))) p.ways = 1;
+  const tasks = [env.DB.prepare('UPDATE players SET days=?,best=?,lasthash=?,wday=?,wlist=?,boss=?,bot=?,ways=?,seen=? WHERE id=?').bind(p.days, p.best, p.lasthash, p.wday, p.wlist, p.boss, p.bot, p.ways, n.day, p.id)];
   if (done && (!old || run.t < old.t - 1e-9)) {
     // Protokolle sind für Geister einsehbar. Wer eins kopiert und als seins einreicht, fliegt hier auf. Das gilt auch für die Fahrten vom Bot
     const near = await env.DB.prepare('SELECT log FROM laeufe WHERE day=? AND karte=? AND player<>? AND t BETWEEN ? AND ? LIMIT 25').bind(day, karte, p.id, run.t - .2, run.t + .2).all();
@@ -136,6 +137,15 @@ async function body(req) {
 }
 async function calm(env, name, key) { const l = env[name]; if (l && !(await l.limit({key})).success) throw new Stop(429, 'zu schnell'); }
 
+// Englische Fassung: dieselbe Seite, nur mit ausgetauschten Texten. Alles Weitere übersetzt das Spiel selbst (public/sprache.js)
+async function englisch(req, env) {
+  const url = new URL(req.url); if (url.pathname !== '/en') return Response.redirect(url.origin + '/en' + url.search, 301);
+  const r = await env.ASSETS.fetch(new Request(url.origin + '/', {headers: {accept: 'text/html'}})); if (!r.ok) return r;
+  let s = await r.text(); for (const [de, en] of SEITE) s = s.replaceAll(de, en);
+  const h = new Headers(r.headers); for (const k of ['etag', 'content-length', 'last-modified']) h.delete(k); h.set('content-type', 'text/html; charset=utf-8'); h.set('content-language', 'en'); h.set('cache-control', 'public, max-age=0, must-revalidate');
+  return new Response(req.method === 'HEAD' ? null : s, {headers: h});
+}
+
 async function api(req, env) {
   const url = new URL(req.url), path = req.method + ' ' + url.pathname.slice(4), ip = req.headers.get('cf-connecting-ip') || 'lokal';
   await setup(env);
@@ -159,7 +169,9 @@ async function api(req, env) {
 
 export default {
   async fetch(req, env) {
-    if (!new URL(req.url).pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
+    const weg = new URL(req.url).pathname;
+    if (/^\/en(\/|$)/.test(weg)) return englisch(req, env);
+    if (!weg.startsWith('/api/')) return env.ASSETS.fetch(req);
     try { return await api(req, env); }
     catch (e) { if (e instanceof Stop) return json({why: e.why}, e.status); console.error(e?.stack || e); return json({why: 'fehler'}, 500); }
   },
