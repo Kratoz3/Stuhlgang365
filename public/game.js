@@ -35,6 +35,10 @@ const bot=resim(plan.BOTS[botNr(DAY,plan.BOTS.length)][0]);
 const KEY='feierabend:4:'+DAY+':'+KARTE;let save={tries:0,best:null,rec:null,ways:[],up:null};
 try{save=Object.assign(save,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 try{for(const k of Object.keys(localStorage))if(/^feierabend:(\d:|offen:|stadt$|karte$|how$|reelend$)/.test(k)&&!k.startsWith('feierabend:4:'+DAY))localStorage.removeItem(k)}catch(e){}
+// Der beste Lauf je Karte bleibt über den Tag hinaus erhalten. Nach einem Umbau der Karte passt er vielleicht nicht mehr, dann fliegt er raus
+const REK='feierabend:rekord:'+KARTE;let rekord=null;const passt=o=>{try{const r=o?.log&&resim(o.log);return r&&Math.abs(r.t-o.t)<1e-6?{t:o.t,log:o.log}:null}catch(e){return null}};
+try{rekord=passt(JSON.parse(read(REK,'null')))}catch(e){}if(save.up&&(!rekord||save.up.t<rekord.t))rekord=passt(save.up)||rekord;
+const merkRekord=(t,log)=>{if(!rekord||t<rekord.t-1e-9){rekord={t,log};write(REK,JSON.stringify(rekord))}};if(rekord)write(REK,JSON.stringify(rekord));
 const store=()=>{if(ZAEHLT)write(KEY,JSON.stringify(save))};
 
 const FOAM=[['#ffffff'],['#fff6e0','#c99a6a','#8a5532'],['#d9772e','#e0a83a','#7f9a45','#b5502a'],['#dd2a1e','#c41f16'],['#ff5fa2','#ffd23f','#4fc3f7','#7ed957','#b388ff','#ffffff'],['#e8352a','#f58a2e','#ffd93b','#5cc26a','#4a9be0','#7a5fd0','#d966b0']];
@@ -96,10 +100,10 @@ const gBot=makeGhost('#6d5a80','Praktikant (Bot)',INTERN),gOwn=makeGhost('#2fae9
 
 /* ---------- Spielzustand ---------- */
 let mode='menu',p=S.newRun(),shake=0,slow=1,crash=null,fin=null,film=null,last=null,endAt=0,time=0,camH=p.h,camD=6,F=70,acu=0,prev=performance.now(),spitze=0,kick=0,where='',flying=[],paused=false;
-const inp={l:false,r:false,u:false,dn:false,ff:false,tk:false,drag:0,raw:0,ry:0,id:null,fid:null,tid:null,lx:0,ax:0,ay:0,cx:0,dir:0,d0:0,th:0,ts:null,sp:[],scharf:true,wx:0,wy:0};
+const inp={l:false,r:false,u:false,dn:false,ff:false,tk:false,drag:0,raw:0,ry:0,id:null,fid:null,tid:null,lx:0,ax:0,ay:0,cx:0,dir:0,d0:0,th:0,sp:[],scharf:true,wx:0,wy:0};
 const st=$('stick'),pad=$('pad'),fb=$('fire'),winke=document.querySelectorAll('.wink'),hud=$('hud');
 const show=(...ids)=>{for(const i of['hud','menu','end','film','how'])$(i).hidden=!ids.includes(i);hud.classList.remove('how','home');$('oben').hidden=!(ids.includes('hud')||ids.includes('end'))||ids.includes('how')};
-function reset(){if(crash)crash.end();if(fin)home.end(fin);home.reset();crash=fin=null;me.g.visible=blob.visible=true;me.piv.rotation.set(0,0,0);welt.aufstellen();flying=[];slow=1;shake=0;camH=S.START.h;camD=6;camY=null}
+function reset(){$('nochmal').hidden=true;if(crash)crash.end();if(fin)home.end(fin);home.reset();crash=fin=null;me.g.visible=blob.visible=true;me.piv.rotation.set(0,0,0);welt.aufstellen();flying=[];slow=1;shake=0;camH=S.START.h;camD=6;camY=null}
 let neuTag=false;function start(){if(paused)return;verlassen();news=[];if(over()&&!neuTag){neuTag=true;location.reload();return}if(coarse&&!how){showHow();return}snd.audio();film=null;p=S.newRun();reset();mode='run';save.tries++;tries++;store();show('hud');drawPref();
   Object.assign(inp,{drag:0,raw:0,ry:0,dir:0,th:p.h,id:null,fid:null,ff:false,tk:false});press(0);knob();spitze=0;where='';acu=0;$('tricktext').className='num';say(plan.los);
   const ziel=rival?rival.run.t:save.best;$('split').textContent=ziel===null?'Bot '+fmt(bot.t):(rival?rival.name+' ':'Best ')+fmt(ziel);
@@ -117,8 +121,8 @@ function doCrash(){const v=S.speed(p),o=p.hit.o,g=gy(p.x,p.z),h=o.k==='hecke'&&o
 const fmtW=w=>[...w].filter(c=>c==='1').length;
 // live = echter Lauf. Im Replay laufen dieselben Ereignisse, nur ohne Speichern
 function events(live){for(const e of p.ev){const [n,a]=e.split(':');
-  if(n==='crash')doCrash();
-  else if(n==='up'){if(crash){crash.end();crash=null}blob.visible=true;slow=1;camH=p.h;camY=null;inp.th=p.h;snd.tone(520,.1,.2);snd.tone(700,.14,.2,700,'triangle',.08)}
+  if(n==='crash'){doCrash();if(live)$('nochmal').hidden=false}
+  else if(n==='up'){$('nochmal').hidden=true;if(crash){crash.end();crash=null}blob.visible=true;slow=1;camH=p.h;camY=null;inp.th=p.h;snd.tone(520,.1,.2);snd.tone(700,.14,.2,700,'triangle',.08)}
   else if(n==='bump'){shake=Math.max(shake,.2+a*.5);snd.noise(700,.18,.3+a*.5);snd.tone(150,.15,.3,70)}
   else if(n==='land'){shake=Math.max(shake,a*.6);if(a>.12)snd.noise(300,.2,.2+a*.6);if(a>.3)for(let i=0;i<8;i++)bits.add(tmp.set(p.x+rnd(.6),p.y+.1,p.z+rnd(.6)),new V(p.vx*.5+rnd(2.5),Math.random()*2.4,p.vz*.5+rnd(2.5)),.8,.12,.08,9,'#fff6e6')}
     else if(n==='prop'){const m=props[a],o=S.PROP[a];flying.push({m,v:new V(p.vx*1.15+rnd(3),4+Math.random()*4,p.vz*1.15+rnd(3)),w:new V(rnd(9),rnd(9),rnd(9)),t:0});shake=Math.max(shake,.12+o.m);snd.noise(900+Math.random()*900,.16,.45);snd.tone(200+Math.random()*160,.12,.25,90,'square');if(o.k==='customer')trick('Entschuldigung!',true);if(o.k==='boss'){p.chef=(p.chef||0)+1;trick(['Schönen Feierabend!','Morgen, Chef!','Hab schon ausgestempelt!'][Math.random()*3|0],true)}}
@@ -138,12 +142,12 @@ function events(live){for(const e of p.ev){const [n,a]=e.split(':');
 /* ---------- Finale: durch die Haustür auf die Couch ---------- */
 const NEXT='Morgen: '+nameOf(mapOf(after(DAY)));
 K.haltung=(r,s,x,y,vx,fire,air)=>{home.P(s,x,y,tmp);pose(r,tmp.x,y,tmp.z,Math.PI/2,{fire,air})};
-function finish(live){const v=S.speed(p);let rag=null;if(p.flug&&crash){rag=crash.man.p.map(q=>q.clone());crash.end();crash=null}slow=1;mode=live?'done':'film';hud.classList.add('home');wehen(0);gBot.g.visible=gOwn.g.visible=false;endAt=rag?7.6:5.6;$('clock').textContent=fmt(p.t);
+function finish(live){const v=S.speed(p);let rag=null;$('nochmal').hidden=true;if(p.flug&&crash){rag=crash.man.p.map(q=>q.clone());crash.end();crash=null}slow=1;mode=live?'done':'film';hud.classList.add('home');wehen(0);gBot.g.visible=gOwn.g.visible=false;endAt=rag?7.6:5.6;$('clock').textContent=fmt(p.t);
   fin=home.begin(me,{s:home.HS+p.x-S.HOME.x,x:p.z-(S.HOME.z||0),y:p.y,v,vy:p.vy,rag});fin.t=0;let d=p.h-Math.PI/2;fin.dh=rag?0:d-Math.round(d/TAU)*TAU;home.screen(fmt(p.t)+' s',NEXT);
   [523,659,784,1047].forEach((f,i)=>snd.tone(f,.3,.3,f,'triangle',i*.11));for(let i=0;i<34;i++)bits.add(tmp.set(p.x+Math.random()*3,(S.HOME.y||0)+.2,p.z+rnd(2.4)),new V(v*.5+rnd(5),1.5+Math.random()*4,rnd(6)),1.6,.2,.16,5,['#6a9c5c','#8cbb68','#d9a441','#f29ac0'][i%4])
   if(!live)return;const zaehlt=p.t<=ZU_LANG,schnell=zaehlt&&p.t<bot.t,why=neues()||!prog.bot&&schnell;earn({bot:schnell?1:0,boss:prog.boss+(p.chef||0),ways:save.ways.length>=S.IDS.length?1:0});
   last={log:p.log.slice(),rec:p.rec,t:p.t,tricks:p.tricks,crashes:p.crashes,ways:[...p.ways],flug:!!p.flug,zaehlt,old:save.best};last.best=zaehlt&&(save.best===null||p.t<save.best);if(last.best){save.best=p.t;save.rec=p.rec}
-  if(zaehlt&&(!save.up||p.t<save.up.t-1e-9)){save.up={t:p.t,log:enc(p.log)};board.rank=ZAEHLT?'prüfe':null;report()}else if(why&&zaehlt)report();store()}
+  if(zaehlt)merkRekord(p.t,enc(p.log));if(zaehlt&&(!save.up||p.t<save.up.t-1e-9)){save.up={t:p.t,log:enc(p.log)};board.rank=ZAEHLT?'prüfe':null;report()}else if(why&&zaehlt)report();store()}
 // Ändert dieser Lauf etwas am Fortschritt? Dann erfährt es der Server auch, wenn die Zeit schlecht war oder man abbricht
 const neues=()=>p.found||!prog.days.includes(DAY)||p.chef&&prog.boss<10;
 function verlassen(){if(mode!=='run'||p.end||p.t<8||p.t>ZU_LANG||!neues())return;earn({boss:prog.boss+(p.chef||0),ways:save.ways.length>=S.IDS.length?1:0});report()}
@@ -163,7 +167,12 @@ const eng=()=>$('eplan').parentElement.classList.toggle('eng',!$('news').hidden|
 function wear(l){scene.remove(me.g);me.g.traverse(o=>o.geometry?.dispose());worn=l;me=makeRacer(l);scene.add(me.g)}
 // Replay: dieselben Eingaben fahren den Lauf noch einmal, nur mit anderer Kamera
 function startFilm(log,who=null){snd.audio();if(who)wear(who.look);p=S.newRun();reset();mode='film';film={log,i:0,t:0,cut:-1,d:1,over:0,who,fix:new V};gBot.g.visible=gOwn.g.visible=false;$('fname').textContent=who?who.name:look.name;show('film');acu=0;prev=performance.now()}
-function endFilm(){const w=film.who;film=null;snd.mix(0,false,true);wehen(0);if(w){wear(look);toPanel('board')}else{p=S.newRun();mode='rest';p.x=S.HOME.gate;p.rec=last.rec;if(crash){crash.end();crash=null}if(!fin){fin=home.begin(me,{s:home.FINISH,x:0,y:0,v:20,vy:0});fin.t=5;fin.dh=0;home.step(fin,5)}show('end')}}
+function endFilm(){const w=film.who;film=null;snd.mix(0,false,true);wehen(0);if(w){wear(look);toPanel(w.zu||'board')}else{p=S.newRun();mode='rest';p.x=S.HOME.gate;p.rec=last.rec;if(crash){crash.end();crash=null}if(!fin){fin=home.begin(me,{s:home.FINISH,x:0,y:0,v:20,vy:0});fin.t=5;fin.dh=0;home.step(fin,5)}show('end')}}
+// Kamerafahrt der eigenen Bestzeit. Wer auf einem anderen Gerät gefahren ist, bekommt seinen heutigen Lauf vom Server
+const meiner=()=>rekord||rowsOf(DAY).find(e=>e.mine&&!(save.up&&Math.abs(save.up.t-e.t)<1e-6))||null;
+function drawBest(){const m=meiner();$('best').hidden=!m;if(m)$('bestt').textContent=fmt(m.t)+' s'}
+$('best').onclick=async e=>{e.currentTarget.blur();const m=meiner(),wer={name:look.name||'Meine Bestzeit',look,zu:'main'};if(!m||$('start').disabled)return;snd.audio();if(m===rekord){startFilm(dec(m.log),wer);return}
+  $('bestt').textContent='lädt …';await fetchRun(m,(run,log)=>{if(!$('main').hidden)startFilm(dec(log),wer)});if(mode==='menu')$('bestt').textContent=board.runs.has(m.id+m.t)?fmt(m.t)+' s':'gerade nicht verfügbar'};
 function toPanel(n){reset();p=S.newRun();mode='menu';gBot.g.visible=gOwn.g.visible=false;wehen(0);show('menu');panel(n)}
 // Übersichtskarte mit gefahrenem Weg und Ortsnamen
 const {MW,MH,SW,SH,sx,sz,GX,bild:kartenbild}=welt.plan;for(const i of['smap','eplan']){const c=$(i);[c.width,c.height]=i==='smap'?[SW,SH]:[MW,MH]}
@@ -189,7 +198,7 @@ function drawBoard(){drawRank();if($('board').hidden)return;const day=board.tab,
 async function fetchRun(e,then){if(e.id==='bot')return then(bot,plan.BOTS[botNr(DAY,plan.BOTS.length)][0]);const k=e.id+e.t;if(board.busy)return;
   if(!board.runs.has(k)){let log=e.mine?save.up?.log:null;if(!log||Math.abs(save.up.t-e.t)>1e-6){board.busy='Lädt …';drawBoard();try{log=(await api('/log?karte='+KARTE+'&id='+encodeURIComponent(e.id))).log}catch(x){log=null}board.busy=''}const run=log&&resim(log);if(!run){board.note='Dieser Lauf lässt sich gerade nicht laden.';drawBoard();board.note='';return}board.runs.set(k,[run,log])}
   if(mode==='menu')then(...board.runs.get(k))}
-async function refresh(){try{const o=await api('/day?karte='+KARTE);if(o.day!==DAY)return;board.day[DAY]=o;board.state='on';if(o.me){adopt(o.me);board.uid=o.me.id;if(o.rank||board.rank!=='abgelehnt')board.rank=o.rank}}catch(e){if(!board.day[DAY])board.state='off'}drawBoard();if(!$('main').hidden)drawStreak()}
+async function refresh(){try{const o=await api('/day?karte='+KARTE);if(o.day!==DAY)return;board.day[DAY]=o;board.state='on';if(o.me){adopt(o.me);board.uid=o.me.id;if(o.rank||board.rank!=='abgelehnt')board.rank=o.rank}}catch(e){if(!board.day[DAY])board.state='off'}drawBoard();if(!$('main').hidden){drawStreak();drawBest()}}
 async function loadY(){if(board.day[YDAY])return;try{board.day[YDAY]=await api('/yesterday?karte='+KARTE)}catch(e){board.state='off'}drawBoard()}
 
 /* ---------- Läufe melden: nur die, die etwas ändern. Ohne Netz wartet die Meldung ---------- */
@@ -221,6 +230,8 @@ const soft=d=>{const a=Math.abs(d);return a<.06?0:Math.sign(d)*Math.pow((a-.06)/
 // Pfeiltasten: Antippen lenkt wenig, Halten steigert sich bis zum vollen Einschlag [Anfang, Sekunden]
 const RAMP=[[.3,.5],[.42,.3],[.62,.14]];
 const steer=()=>{const k2=(inp.r?1:0)-(inp.l?1:0);if(k2)return k2;if(!coarse)return 0;if(pref.m==='drag'){let e=inp.th-p.h;e-=Math.round(e/TAU)*TAU;return clamp(-e*3.4,-1,1)}if(pref.m==='btn'){const [a,t]=RAMP[pref.feel];return inp.dir*Math.min(1,a+(1-a)*Math.max(0,p.t-inp.d0)/t)}return inp.drag};
+// Die Physik macht aus Trick plus Lenken über .3 eine seitliche Schraube. Die gibt es im Spiel nicht mehr, deshalb bleibt das Lenken in diesem Moment darunter
+const lenk=()=>{const s=steer();return inp.tk||p.tb>0?clamp(s,-.3,.3):s};
 const fire=()=>inp.u||inp.ff,brake=()=>inp.dn||inp.ry>.86&&Math.abs(inp.raw)<.75;
 const knob=()=>{if(!coarse)return;const on=inp.id!==null&&pref.m==='joy';st.classList.toggle('on',on);st.style.left=on?inp.ax-56+'px':'';st.style.top=on?inp.ay-56+'px':'';st.style.bottom=st.style.right=on?'auto':'';st.firstElementChild.style.transform=`translate(${(on?inp.raw:0)*46}px,${(on?Math.max(0,inp.ry):0)*40}px)`;};
 const press=d=>{if(d!==inp.dir){inp.dir=d;inp.d0=p.t}pad.querySelectorAll('i').forEach((b,i)=>b.classList.toggle('on',d===(i?1:-1)))},lr=e=>{const b=pad.getBoundingClientRect();return e.clientX<b.left+b.width/2?-1:1};
@@ -232,18 +243,20 @@ addEventListener('keydown',e=>{const c=e.code,btn=e.target.tagName==='BUTTON';if
   if(mode==='run'){if(c==='ArrowLeft'||c==='KeyA')inp.l=true;else if(c==='ArrowRight'||c==='KeyD')inp.r=true;else if(c==='Space'||c==='ArrowUp'||c==='KeyW')inp.u=true;else if(c==='ArrowDown'||c==='KeyS')inp.dn=true;else if(c==='ShiftLeft'||c==='ShiftRight'||c==='KeyE')inp.tk=true;return}
   if(c!=='Space'&&c!=='Enter')return;if(skip())return;if(mode==='film'){endFilm();return}if(btn&&!['start','again'].includes(e.target.id))return;if(mode==='menu'&&!$('start').disabled&&!$('main').hidden||ready()){e.preventDefault();start()}});
 addEventListener('keyup',e=>{const c=e.code;if(c==='ArrowLeft'||c==='KeyA')inp.l=false;if(c==='ArrowRight'||c==='KeyD')inp.r=false;if(c==='Space'||c==='ArrowUp'||c==='KeyW'){inp.u=false;if(e.target.tagName==='BUTTON'&&mode==='run')e.preventDefault()}if(c==='ArrowDown'||c==='KeyS')inp.dn=false});
-// Wischen mit dem rechten Daumen: schnell nach oben springt. In der Luft wird daraus ein Trick, nach oben oder unten ein Salto, zur Seite eine Schraube.
+// Wischen mit dem rechten Daumen: schnell nach oben springt. In der Luft wird daraus ein Salto, nach oben oder nach unten. Zur Seite wird nur gelenkt.
 // Langsame Bewegungen lenken nur. Nach jedem Wisch muss der Finger kurz abbremsen oder umkehren, erst dann zählt der nächste
 const luft=()=>p.air&&(p.js||p.ab>.15);
 function wisch(e){const L=inp.sp,t=e.timeStamp;L.push({t,x:e.clientX,y:e.clientY});while(L.length>2&&L[1].t<t-110)L.shift();const dx=e.clientX-L[0].x,dy=e.clientY-L[0].y,W=[44,35,27][pref.feel];
   if(!inp.scharf){if(Math.hypot(dx,dy)<12||dx*inp.wx+dy*inp.wy<0)inp.scharf=true;return}
-  const oben=-dy>W&&-dy>Math.abs(dx)*.8,oft=luft(),seite=oft&&Math.abs(dx)>(pref.m==='btn'?74:Math.max(56,W*1.5))&&Math.abs(dx)>Math.abs(dy)*1.3,unten=oft&&dy>W*1.4&&dy>Math.abs(dx);
-  if(oben||seite||unten){inp.tk=true;inp.ts=seite?Math.sign(dx)*.6:oft?0:null;inp.scharf=false;inp.wx=dx;inp.wy=dy;inp.quer=!!seite;if(seite)inp.th=p.h;L.splice(0,L.length-1)}}
-addEventListener('pointerdown',e=>{if(e.target.closest('#sound,#oben,.card,.seg,#howgo'))return;if(mode==='film'){endFilm();return}if(skip())return;if(mode==='menu'){inp.tid=e.pointerId;inp.lx=e.clientX;return}if(mode!=='run'||paused)return;e.preventDefault();
+  const oben=-dy>W&&-dy>Math.abs(dx)*.8,unten=luft()&&dy>W*1.4&&dy>Math.abs(dx);
+  if(oben||unten){inp.tk=true;inp.scharf=false;inp.wx=dx;inp.wy=dy;L.splice(0,L.length-1)}}
+addEventListener('pointerdown',e=>{if(e.target.closest('#sound,#oben,#nochmal,.card,.seg,#howgo'))return;if(mode==='film'){film.tipp=true;return}if(skip())return;if(mode==='menu'){inp.tid=e.pointerId;inp.lx=e.clientX;return}if(mode!=='run'||paused)return;e.preventDefault();
   const near=b=>{const q=b.getBoundingClientRect();return!b.hidden&&Math.hypot(e.clientX-q.left-q.width/2,e.clientY-q.top-q.height/2)<q.width/2+14};
   if(near(fb)||e.pointerType==='touch'&&e.clientX<innerWidth*.4&&e.clientY>innerHeight*.3){inp.ff=true;inp.fid=e.pointerId;return}
   if(e.pointerType!=='touch'||e.clientX<innerWidth*.4||inp.id!==null)return;inp.id=e.pointerId;inp.ax=inp.cx=e.clientX;inp.ay=e.clientY;inp.drag=inp.raw=inp.ry=0;inp.th=p.h;inp.sp=[{t:e.timeStamp,x:e.clientX,y:e.clientY}];inp.scharf=true;inp.st=inp.sp[0];if(pref.m==='btn')press(lr(e));knob()});
-addEventListener('pointermove',e=>{if(mode==='menu'&&e.pointerId===inp.tid){turn-=(e.clientX-inp.lx)*.012;inp.lx=e.clientX;return}if(e.pointerId!==inp.id)return;wisch(e);const dy=e.clientY-inp.ay;if(dy<-20)inp.ay=e.clientY+20;if(dy>74)inp.ay=e.clientY-74;inp.ry=clamp((e.clientY-inp.ay)/70,-1,1);if(pref.m==='btn'){press(lr(e));return}const mx=e.clientX-inp.cx;inp.cx=e.clientX;if(pref.m==='drag'){if(inp.scharf||!inp.quer)inp.th-=mx*PULL[pref.feel];return}
+// Das Replay endet beim Loslassen. Danach kurz gesperrt, sonst drückt derselbe Tipp gleich den Knopf, der darunter auftaucht
+addEventListener('pointerup',()=>{if(mode!=='film'||!film?.tipp)return;for(const i of['menu','end']){$(i).classList.add('zu');setTimeout(()=>$(i).classList.remove('zu'),400)}endFilm()});
+addEventListener('pointermove',e=>{if(mode==='menu'&&e.pointerId===inp.tid){turn-=(e.clientX-inp.lx)*.012;inp.lx=e.clientX;return}if(e.pointerId!==inp.id)return;wisch(e);const dy=e.clientY-inp.ay;if(dy<-20)inp.ay=e.clientY+20;if(dy>74)inp.ay=e.clientY-74;inp.ry=clamp((e.clientY-inp.ay)/70,-1,1);if(pref.m==='btn'){press(lr(e));return}const mx=e.clientX-inp.cx;inp.cx=e.clientX;if(pref.m==='drag'){inp.th-=mx*PULL[pref.feel];return}
   const Q=JOY[pref.feel],d=e.clientX-inp.ax;if(Math.abs(d)>Q)inp.ax=e.clientX-Math.sign(d)*Q;inp.raw=clamp(d/Q,-1,1);inp.drag=soft(inp.raw);knob()});
 for(const t of['pointerup','pointercancel'])addEventListener(t,e=>{if(e.pointerId===inp.tid)inp.tid=null;if(e.pointerId===inp.fid){inp.ff=false;inp.fid=null}if(e.pointerId===inp.id){if(t==='pointerup'&&inp.scharf){const dt=e.timeStamp-inp.st.t,dx=e.clientX-inp.st.x,dy=e.clientY-inp.st.y;if(dt<170&&-dy>18&&-dy>Math.abs(dx))inp.tk=true}inp.id=null;inp.drag=inp.raw=inp.ry=0;press(0)}knob()});
 const los=()=>{Object.assign(inp,{l:false,r:false,u:false,dn:false,ff:false,tk:false,drag:0,raw:0,ry:0,id:null,fid:null});press(0);knob()};
@@ -274,7 +287,7 @@ function drawStreak(){const n=streak(),today=prog.days.includes(DAY),next=ITEMS.
 function drawNews(){const e=$('news');e.hidden=!news.length;if(!news.length)return;$('newst').textContent='Neu freigeschaltet: '+news.map(x=>x.name).join(' und ')}
 $('newsgo').onclick=e=>{e.currentTarget.blur();for(const x of news)look[x.k]=x.i;cat=Math.max(0,CATS.findIndex(c=>c[1]===news[0]?.k));news=[];keepLook();post();toPanel('look')};
 $('nick').value=look.name;$('nick').oninput=e=>{look.name=e.target.value.trim().slice(0,14);keepLook()};
-let turn=0;const panel=n=>{for(const i of['main','look','board','sync'])$(i).hidden=i!==n;$('head').hidden=n!=='main';tryOn=null;turn=0;drawLook();drawStreak();if(n==='sync')drawSync();if(n==='board'){board.tab=DAY;drawBoard();refresh()}};
+let turn=0;const panel=n=>{for(const i of['main','look','board','sync'])$(i).hidden=i!==n;$('head').hidden=n!=='main';tryOn=null;turn=0;drawLook();drawStreak();drawBest();if(n==='sync')drawSync();if(n==='board'){board.tab=DAY;drawBoard();refresh()}};
 $('open').onclick=()=>panel('look');$('ok').onclick=()=>{tryOn=null;panel('main');post()};$('toBoard').onclick=()=>panel('board');$('bback').onclick=()=>panel('main');$('toSync').onclick=()=>panel('sync');$('sback').onclick=()=>panel('main');
 $('tday').onclick=()=>{board.tab=DAY;drawBoard()};$('yday').onclick=()=>{board.tab=YDAY;drawBoard();loadY()};
 $('toMenu').onclick=e=>{e.currentTarget.blur();toPanel('look')};$('endBoard').onclick=e=>{e.currentTarget.blur();toPanel('board')};
@@ -287,17 +300,17 @@ function showHow(){show('hud','how');hud.classList.add('how');drawPref()}
 function drawPref(){for(const b of document.querySelectorAll('#how [data-m]'))b.setAttribute('aria-pressed',b.dataset.m===pref.m);for(const b of document.querySelectorAll('#how [data-f]'))b.setAttribute('aria-pressed',+b.dataset.f===pref.feel);
   st.hidden=!coarse||pref.m!=='joy';pad.hidden=!coarse||pref.m!=='btn';$('zug').hidden=!coarse||pref.m!=='drag';fb.hidden=!coarse;
   $('howlinks').textContent='Halten gibt Schub, egal wo';
-  $('howtxt').textContent=(pref.m==='btn'?'Pfeil halten lenkt.':pref.m==='drag'?'Ziehen lenkt.':'Auflegen und lenken.')+' Hochwischen springt. In der Luft macht Wischen Tricks. Langsam runterziehen bremst'}
+  $('howtxt').textContent=(pref.m==='btn'?'Pfeil halten lenkt.':pref.m==='drag'?'Ziehen lenkt.':'Auflegen und lenken.')+' Hochwischen springt. In der Luft gibt hoch oder runter einen Salto. Langsam runterziehen bremst'}
 for(const b of document.querySelectorAll('#how .seg button'))b.onclick=()=>{if(b.dataset.m)pref.m=b.dataset.m;else pref.feel=+b.dataset.f;try{localStorage.setItem('feierabend:steer',JSON.stringify(pref))}catch(e){}drawPref()};
 $('endHow').onclick=e=>{e.currentTarget.blur();showHow()};$('endHow').hidden=!coarse;drawPref();
-$('howgo').onclick=e=>{e.currentTarget.blur();how=true;write('feierabend:how3','1');start()};$('howto').onclick=()=>showHow();$('howto').hidden=!coarse;$('keys').hidden=coarse;
+$('howgo').onclick=e=>{e.currentTarget.blur();how=true;write('feierabend:how3','1');start()};$('howto').onclick=()=>showHow();$('howto').hidden=!coarse;$('keys').hidden=coarse;drawBest();
 function pause(on){paused=on;$('pause').hidden=!on;if(on)los();prev=performance.now()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(mode==='run')pause(true);snd.mix(0,false,true)}snd.ruhe(document.hidden);prev=performance.now()});
 $('goon').onclick=e=>{e.currentTarget.blur();snd.audio();pause(false)};$('redo').onclick=e=>{e.currentTarget.blur();pause(false);start()};
 // Neustart und Menü oben rechts. Reagiert auf das Loslassen statt auf „click“: den schickt das iPhone nicht, solange ein anderer Finger auf dem Bildschirm liegt
 function tipp(b,f){b.addEventListener('pointerup',e=>{const r=b.getBoundingClientRect();if(e.clientX>=r.left-6&&e.clientX<=r.right+6&&e.clientY>=r.top-6&&e.clientY<=r.bottom+10){b.blur();f()}});b.addEventListener('click',e=>{if(!e.detail){b.blur();f()}})}
 function heim(){if(paused)pause(false);verlassen();news=[];los();snd.mix(0,false,true);toPanel('main')}
-tipp($('neu'),()=>{const h={ff:inp.ff,fid:inp.fid,id:inp.id};if(paused)pause(false);start();if(mode==='run')Object.assign(inp,h)});tipp($('heim'),heim);$('pheim').onclick=e=>{e.currentTarget.blur();heim()};
+const neustart=()=>{const h={ff:inp.ff,fid:inp.fid,id:inp.id};if(paused)pause(false);start();if(mode==='run')Object.assign(inp,h)};tipp($('neu'),neustart);tipp($('nochmal'),neustart);tipp($('heim'),heim);$('pheim').onclick=e=>{e.currentTarget.blur();heim()};
 
 /* ---------- Fahrer und Kamera ---------- */
 const eye=new V,tgt=new V,nz=new V,dv=new V,tmp=new V;
@@ -317,10 +330,17 @@ function chase(dt,x,y,z,h,v){const port=innerHeight>innerWidth,u=flott(v);tempo=
   tgt.set(x+sn*vor,lerp(camY-up,y,.6)+(port?.45:.95)+neig*vor,z+cs*vor);cam.up.set(0,1,0);cam.lookAt(tgt);cam.rotateZ(calm?0:p.w*.012);fov((port?80:62)+(calm?0:tempo*(port?25:23)+kick*7))}
 let camY=null,tempo=0,neig=0;const fov=f=>{F=lerp(F,f,.12);cam.fov=F;cam.updateProjectionMatrix()};
 // Replay: alle paar Sekunden ein anderer Blick auf den Fahrer
-function filmCam(dt,x,y,z,v){const port=innerHeight>innerWidth,n=Math.floor(film.t/2.8)%5;let e=p.h-camH;e-=Math.round(e/TAU)*TAU;camH+=e*(1-Math.exp(-5*dt));const fw=[Math.sin(camH),Math.cos(camH)],sd=[Math.cos(camH),-Math.sin(camH)];
-  if(n!==film.cut){film.cut=n;film.d*=-1;const w=Math.max(12,v)*1.5;film.fix.set(x+fw[0]*w+sd[0]*film.d*4.5,0,z+fw[1]*w+sd[1]*film.d*4.5);film.fix.y=S.floor(film.fix.x,film.fix.z,y+1)+2;F=62}
+// Steht etwas zwischen diesem Punkt und dem Fahrer?
+const frei=(ex,ey,ez,x,y,z)=>{const d=Math.hypot(x-ex,y-ey,z-ez),N=Math.min(60,Math.ceil(d/1.2));for(let i=0;i<N;i++){const u=i/N;if(inside(ex+(x-ex)*u,ey+(y+1-ey)*u,ez+(z-ez)*u,i?.05:.5))return false}return true};
+function filmCam(dt,x,y,z,v){const port=innerHeight>innerWidth,takt=Math.floor(film.t/2.8);let n=takt%5;let e=p.h-camH;e-=Math.round(e/TAU)*TAU;camH+=e*(1-Math.exp(-5*dt));const fw=[Math.sin(camH),Math.cos(camH)],sd=[Math.cos(camH),-Math.sin(camH)];
+  if(takt!==film.cut){film.cut=takt;film.d*=-1;film.zu=0;film.ersatz=film.eng=false;F=62;
+    // Kamera am Wegrand: sucht einen Platz mit freier Sicht. Gibt es keinen, bleibt sie beim Fahrer
+    if(n===2){film.ersatz=true;for(const [w,q] of[[1.5,4.5],[1.5,-4.5],[1.1,4],[1.1,-4],[1.5,1.8],[.8,-2.6]]){const a=Math.max(12,v)*w,X=x+fw[0]*a+sd[0]*film.d*q,Z=z+fw[1]*a+sd[1]*film.d*q,Y=S.floor(X,Z,y+1)+2;if(frei(X,Y,Z,x,y,z)){film.fix.set(X,Y,Z);film.ersatz=false;break}}}}
+  if(n===2&&!film.ersatz){film.zu=frei(film.fix.x,film.fix.y,film.fix.z,x,y,z)?0:film.zu+dt;if(film.zu>.12)film.ersatz=true}if(n===2&&film.ersatz)n=4;
   const [a,b,h,f]=[[1.5,4.6,1.3,62],[5.2,1.2,1.1,60],[0,0,0,54],[-3.7,1,.9,78],[-7,3,4.4,64]][n];
-  if(n===2)eye.copy(film.fix);else{const dx=fw[0]*a+sd[0]*b*film.d,dz=fw[1]*a+sd[1]*b*film.d;let k=1;for(let i=1;i<=8;i++)if(inside(x+dx*i/8,y+.9+(h-.9)*i/8,z+dz*i/8,.3)){k=Math.max(.35,(i-1)/8);break}eye.set(x+dx*k,Math.max(y+.9+(h-.9)*k+(1-k)*1.6,gy(x+dx*k,z+dz*k)+.6),z+dz*k)}
+  if(n===2)eye.copy(film.fix);else{const dx=fw[0]*a+sd[0]*b*film.d,dz=fw[1]*a+sd[1]*b*film.d;let k=1;for(let i=1;i<=8;i++)if(inside(x+dx*i/8,y+.9+(h-.9)*i/8,z+dz*i/8,.3)){k=Math.max(.35,(i-1)/8);break}eye.set(x+dx*k,Math.max(y+.9+(h-.9)*k+(1-k)*1.6,gy(x+dx*k,z+dz*k)+.6),z+dz*k);
+    // Zu eng für diesen Blick, etwa im Tunnel oder in einer Gasse: bis zum nächsten Schnitt dicht hinter dem Fahrer bleiben
+    if(film.eng||!frei(eye.x,eye.y,eye.z,x,y,z)){film.eng=true;for(const r of[4.6,3.4,2.4,1.6]){eye.set(x-fw[0]*r,y+1+r*.24,z-fw[1]*r);if(frei(eye.x,eye.y,eye.z,x,y,z))break}}}
   cam.position.copy(eye);cam.up.set(0,1,0);cam.lookAt(tgt.set(x+(n===3?fw[0]*5:0),y+1,z+(n===3?fw[1]*5:0)));fov(f+(port?10:0))}
 // Menü: der Fahrer vor der Stadt, zum Anziehen von vorn
 let zoom=4.6,aim=1;function menuCam(){const s=S.START,port=innerHeight>innerWidth,look2=!$('look').hidden,fw=[Math.sin(s.h),Math.cos(s.h)],sd=[Math.cos(s.h),-Math.sin(s.h)];
@@ -350,7 +370,7 @@ const marke=(()=>{const c=document.createElement('canvas');c.width=96;c.height=1
 
 /* ---------- Schleife ---------- */
 const mm=$('smap').getContext('2d'),arrow=$('ziel').firstElementChild,dist=$('ziel').lastElementChild;let hudT=0;
-let winkt=false;function drawHud(){$('clock').textContent=fmt(p.t);{const e=$('kmh');e.style.transform=`scale(${(1+tempo*.45).toFixed(3)})`;e.style.color=tempo>.82?'#ffd23f':''}$('kmhv').textContent=p.down>0?0:Math.round(S.speed(p)*3.6);fb.style.setProperty('--p',p.pr.toFixed(0));fb.classList.toggle('on',p.fire);fb.classList.toggle('empty',p.empty);{const l=luft();if(l!==winkt){winkt=l;for(const w of winke){w.textContent=l?'Trick wischen':'▲ Sprung';w.classList.toggle('an',l)}}}
+let winkt=false;function drawHud(){$('clock').textContent=fmt(p.t);{const e=$('kmh');e.style.transform=`scale(${(1+tempo*.45).toFixed(3)})`;e.style.color=tempo>.82?'#ffd23f':''}$('kmhv').textContent=p.down>0?0:Math.round(S.speed(p)*3.6);fb.style.setProperty('--p',p.pr.toFixed(0));fb.classList.toggle('on',p.fire);fb.classList.toggle('empty',p.empty);{const l=luft();if(l!==winkt){winkt=l;for(const w of winke){w.textContent=l?'▲ Salto':'▲ Sprung';w.classList.toggle('an',l)}}}
   const dx=S.HOME.gate-p.x,dz=(S.HOME.z||0)-p.z;arrow.style.transform=`rotate(${(camH-Math.atan2(dx,dz))}rad)`;dist.textContent=Math.round(Math.hypot(dx,dz))+' m';
   if(++hudT%2)return;mm.clearRect(0,0,SW,SH);mm.globalAlpha=.94;mm.drawImage(kartenbild,0,0,SW,SH);mm.globalAlpha=1;const X=x=>sx(x)*SW/MW,Z=z=>sz(z)*SW/MW,dot=(x,z,r,c)=>{mm.fillStyle=c;mm.strokeStyle='#fff';mm.lineWidth=2.5;mm.beginPath();mm.arc(X(x),Z(z),r,0,TAU);mm.fill();mm.stroke()};
   for(const c of S.CARS){const q=c.at(p.t);mm.fillStyle='#ffc93c';mm.fillRect(X(q.x)-3,Z(q.z)-3,6,6)}dot(S.HOME.gate+16,S.HOME.z||0,7,'#e02b20');if(pb)dot(pb[0],pb[1],5,'#8a6fb5');if(po)dot(po[0],po[1],5,'#3f8f86');
@@ -362,7 +382,7 @@ let lift=.24,pb=null,po=null;
 function tick(real){const dt=real*slow;time+=dt;shake=Math.max(0,shake-real*2.2);
   if(mode==='menu'){pose(me,p.x,p.y,p.z,p.h,{});blob.position.set(p.x,p.y+.03,p.z);menuCam();welt.fahren(time)}
   else if(mode==='run'||mode==='film'&&!fin){const live=mode==='run',m0=mode;acu+=dt;let q=0;if(film)film.t+=dt;
-    while(acu>=S.DT&&mode===m0&&!fin&&q++<24){acu-=S.DT;if(p.n%2===0){if(live){p.c=S.code(inp.tk&&inp.ts!==null?inp.ts:steer(),fire(),brake(),inp.tk);inp.tk=false;inp.ts=null;p.log.push(p.c)}else{if(film.i>=film.log.length){endFilm();return}p.c=film.log[film.i++]}}S.drive(p,p.c);if(p.ev.length)events(live)}if(q>23)acu=0;
+    while(acu>=S.DT&&mode===m0&&!fin&&q++<24){acu-=S.DT;if(p.n%2===0){if(live){p.c=S.code(lenk(),fire(),brake(),inp.tk);inp.tk=false;p.log.push(p.c)}else{if(film.i>=film.log.length){endFilm();return}p.c=film.log[film.i++]}}S.drive(p,p.c);if(p.ev.length)events(live)}if(q>23)acu=0;
     welt.fahren(p.t);if(crash){crash.clock+=dt;crash.bang-=dt;if(crash.clock>.2)slow=Math.min(1,slow+dt*2.4);if(crash.ziel&&p.wurf)crash.ziel.set(p.wurf.x,p.wurf.y+.4,p.wurf.z);crash.tick(dt);if(crash.hit>.2&&crash.bang<=0){const h=Math.min(1,crash.hit);snd.noise(300+h*200,.12+h*.1,.3+h*.4);crash.bang=.09}if(crash.jet&&Math.random()<dt*70)foam.add(crash.jet.p,crash.jet.v.clone().add(new V(rnd(1.5),rnd(1.5),rnd(1.5))),.4,.1,.45,1);for(const [m,f] of me.mov)f(m,time,true);snd.mix(0,false,true);wehen(0);
       const c=crash.pos,d=5.4;tgt.lerp(c,.12);let r=d;for(let i=1;i<=9;i++)if(inside(c.x-Math.sin(camH)*d*i/9,c.y+2.4*i/9+.4,c.z-Math.cos(camH)*d*i/9,.35)){r=d*(i-1)/9;break}r=Math.max(1.3,r);{const ex=c.x-Math.sin(camH)*r,ez=c.z-Math.cos(camH)*r;eye.set(ex,Math.max(c.y+.6+2*r/d,gy(ex,ez)+.9),ez)}if(!inside(c.x,c.y+.3,c.z,0))cam.position.lerp(eye,.09);cam.lookAt(tgt)}
     else if(!fin){const s=p.tr?ease(p.tr.t/p.tr.d)*TAU:0,v=S.speed(p);pose(me,p.x,p.y,p.z,p.h,{spin:p.tr?s*p.tr.k:0,flip:p.tr&&!p.tr.k?s:0,fire:p.fire,air:p.air,vy:p.vy,w:p.w,v,brake:p.brake});if(p.fire)spray(dt);spitze=Math.max(spitze,v);const f=S.floor(p.x,p.z,p.y);blob.position.set(p.x,f+.05,p.z);blob.scale.setScalar(clamp(1-(p.y-f)*.12,.4,1));
@@ -380,7 +400,7 @@ function tick(real){const dt=real*slow;time+=dt;shake=Math.max(0,shake-real*2.2)
 function frame(t){requestAnimationFrame(frame);const real=Math.min(.05,(t-prev)/1000);prev=t;if(!paused)tick(real)}
 
 /* ---------- Start ---------- */
-$('keys').innerHTML=(coarse?[]:[['← → oder A, D','Drehen'],['Leertaste oder ↑','Löscher gibt Schub'],['↓ oder S','Bremse, rückwärts'],['Umschalt','Springen, in der Luft Trick']]).map(([a,b])=>`<div><b>${a}</b>${b}</div>`).join('');
+$('keys').innerHTML=(coarse?[]:[['← → oder A, D','Drehen'],['Leertaste oder ↑','Löscher gibt Schub'],['↓ oder S','Bremse, rückwärts'],['Umschalt','Springen, in der Luft Salto']]).map(([a,b])=>`<div><b>${a}</b>${b}</div>`).join('');
 $('map').textContent=plan.titel;$('claim').textContent=plan.claim;$('heute').firstChild.data=KARTE===mapOf(DAY)?'Heute: ':'Testkarte: ';
 $('day').textContent=`${DAY%100}.${(DAY/100|0)%100}., Zeit vom Bot: ${fmt(bot.t)} s`+(KARTEN.length>1?`. ${NEXT}`:'')+(first?.tries>9?`. Heute ${first.tries.toLocaleString('de')} Versuche, ${first.home} im Ziel`:'');
 // Kartenauswahl für die Testphase. Erscheint, sobald es mehr als eine Karte gibt
