@@ -4,7 +4,7 @@ HIER=os.path.dirname(os.path.abspath(__file__));R=os.environ.get('REEL','/home/c
 KARTE='geschrumpft';FILM='film200.js';laeufe=json.load(open(HIER+'/feld.json'));F,M,L,T=0,1,2,3
 # (Beginn, Einstellung). kam: [Anteil, Kamera x y z, Blick x y z], ohne fest gezählt ab der Mitte des Feldes
 S=[
- (-VOR,dict(typ='weit',zeit=[[0,-.6],[.12,0],[1,4.0]],kam=[[0,-50,42,-44,6,12,0],[.4,-70,62,-48,14,2,0],[1,-104,104,-40,34,-4,0]],fov=62,leer=1,unter='23. Dezember · 100 Fahrten',held=[])),
+ (-VOR,dict(typ='weit',zeit=[[0,-.6],[.12,0],[1,4.0]],kam=[[0,-50,42,-44,6,12,0],[.4,-70,62,-48,14,2,0],[1,-104,104,-40,34,-4,0]],fov=62,leer=1,unter='Tagesrennen vom 23. Dezember',held=[])),
  (4.75,dict(typ='weit',zeit=[[0,3.9],[1,8.2]],kam=[[0,-150,150,-90,60,0,0],[1,-120,170,60,70,0,0]],fov=64)),
  (9.0,dict(typ='weit',zeit=[[0,7.6],[1,11.6]],kam=[[0,175,62,150,0,6,-6],[1,205,86,110,10,4,-4]],fov=66)),
  (12.72,dict(typ='donut',nur=[18,23],hart=1,zeit=[[0,7.75],[.52,9.0],[.521,11.55],[1,12.95]],leer=1,schild=1)),
@@ -30,7 +30,7 @@ TEXT=[(.14,4.45,'So. Stuhlgang 365,|die Fahrten von heute.'),(5.07,8.83,'Hundert
  (16.94,20.14,'Lange vorne war Lord Lauch,|dit is der uff’m joldnen Klo.'),(20.6,23.2,'Denn kam de Klötzchenstadt,|und da hat er’t verkackt.'),(23.57,24.4,'Is also Vierter.'),(24.68,28.75,'Dritter is Wanne Eickel,|und der sitzt, wer hätt’t jedacht,|inne Badewanne.'),(29.23,32.23,'Der nimmt den Laptop als Schanze|und fliegt über de halbe Kuscheldecke.'),(32.53,33.7,'Dit bringt ihm drei Zehntel.'),(33.95,34.45,'Läuft.'),
  (34.68,36.17,'Zweeter is Entenjens.'),(36.54,39.04,'’n erwachsener Mann fährt uff ’ner Ente.'),(39.62,43.51,'Erst macht er ’n Umweg|und verliert ne halbe Sekunde,|da dacht ick schon, der hat sich verfahren.'),(43.94,47.83,'Der wollt aber zur Murmelbahn.|Da springt er über de Lücke|und is uff eenmal Erster.'),(48.21,49.37,'Hat bloß nich lange jehalten.'),
  (49.68,51.68,'Weil denn kommt Ronny030.'),(52.03,54.62,'Dit is ’ne Banane im Einkoofswagen,|frag nich.'),(55.08,60.1,'Der fährt eenfach jradeaus durch,|brettert vor de Haustür in ’n Blumenkübel|und fliegt ohne Stuhl rin.'),(60.59,61.79,'Klingeln kennt er ooch nich.'),(62.3,63.1,'Zählt trotzdem.'),(63.43,65.36,'24,25 Sekunden.'),
- (65.74,68.16,'Wenn du denkst, du kannst et besser,|denn mach doch.'),(70.2,72.24,'Oder mach et nich, is mir ejal.'),(73.03,74.95,'Ick sitz morjen ooch wieder hier.')]
+ (65.74,68.16,'Wenn du denkst, du kannst et besser,|denn mach doch.'),(70.2,72.24,'Oder mach et nich, is mir ejal.'),(73.03,74.95,'Ick sitz morjen eh wieder hier.')]
 szenen=[dict(q,d=round((S[i+1][0]-t)*30)/30) for i,(t,q) in enumerate(S[:-1])];dauer=sum(q['d'] for q in szenen)
 text=[]
 for a,b,s in TEXT:
