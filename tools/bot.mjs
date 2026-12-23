@@ -1,12 +1,12 @@
 // Sucht dem Praktikanten schnelle Fahrten. Probiert von vielen Zwischenständen aus immer wieder mehrere Eingaben für die nächsten Zehntelsekunden
-// und behält die aussichtsreichsten. seh = Menge, in der alle unterwegs gesehenen Orte landen. bahn = ungefähre Spur (z), damit nicht alle Fahrten gleich aussehen. tempo = ab hier nimmt er den Finger vom Löscher
+// und behält die aussichtsreichsten. spur = Funktion x -> z für einen bestimmten Weg, zug = wie streng er sich daran hält. wunsch = Orte, für die er einen Umweg in Kauf nimmt. seh = Menge, in der alle unterwegs gesehenen Orte landen. bahn = ungefähre Spur (z), damit nicht alle Fahrten gleich aussehen. tempo = ab hier nimmt er den Finger vom Löscher
 import * as S from '../public/sim.js';
 const TAU=6.283185307179586;
 const kopie=p=>({...p,combo:p.combo.slice(),got:new Set(p.got),gone:new Set(p.gone),ways:new Set(p.ways),safe:p.safe.slice(),tr:p.tr&&{...p.tr},rec:[],log:[],ev:[]});
-export function suche({bahn=0,tempo=99,breite=150,takt=9,seed=1,max=70,seh=null}={}){const R=S.rng(seed),H=S.HOME,Z=H.z||0,x0=S.START.x,x1=H.gate;
+export function suche({bahn=0,tempo=99,breite=150,takt=9,seed=1,max=70,seh=null,spur=null,zug=.12,wunsch=null,lohn=60}={}){const R=S.rng(seed),H=S.HOME,Z=H.z||0,x0=S.START.x,x1=H.gate;
   const s0=S.newRun();s0.quiet=true;let feld=[{p:s0,l:0,v:null,c:[],s:0}],best=null;
-  const ziel=p=>{const u=(p.x-x0)/(x1-x0);return u>.82?Z:u<.06?p.z*.6:bahn};
-  const wert=n=>{const p=n.p,dx=x1-p.x,sp=Math.hypot(p.vx,p.vz),z=ziel(p),e=x1-p.x<160?Math.max(0,Math.abs(p.z-Z)-H.w*.6)*1.6:0;return p.x+p.vx*.9+p.pr*.07-Math.abs(p.z-z)*.12-e-(p.down>0?60:0)-p.crashes*80-n.s*.35+(p.tr?1:0)-(dx<60&&sp>0?Math.abs(p.z+p.vz*dx/Math.max(8,p.vx)-Z)*.5:0)};
+  const ziel=p=>{if(spur)return spur(p.x);const u=(p.x-x0)/(x1-x0);return u>.82?Z:u<.06?p.z*.6:bahn};
+  const wert=n=>{const p=n.p,dx=x1-p.x,sp=Math.hypot(p.vx,p.vz),z=ziel(p),e=x1-p.x<160?Math.max(0,Math.abs(p.z-Z)-H.w*.6)*1.6:0;return p.x+p.vx*.9+p.pr*.07-Math.abs(p.z-z)*zug-e-(p.down>0?60:0)-p.crashes*80-n.s*.35+(p.tr?1:0)+(wunsch?wunsch.reduce((s,w)=>s+(p.ways.has(w)?lohn:0),0):0)-(dx<60&&sp>0?Math.abs(p.z+p.vz*dx/Math.max(8,p.vx)-Z)*.5:0)};
   for(let i=0;i*takt*2/120<max;i++){const neu=[];
     for(const n of feld){const p=n.p,z=ziel(p),dx=Math.min(70,x1+20-p.x),d=Math.atan2(dx,z-p.z);let e=d-p.h;e-=Math.round(e/TAU)*TAU;const hin=S.clamp(-e*1.7,-1,1),L=[hin,n.l*.6,S.clamp(hin+(R()-.5)*.9,-1,1),0,S.clamp(n.l+(R()-.5)*.8,-1,1)],feuer=S.speed(p)<tempo;
       L.forEach((l,k)=>{for(const m of k<2?[0,1]:[k&1]){const q=kopie(p),c=[];let f=feuer&&(p.fire?q.pr>4:q.pr>16);for(let j=0;j<takt&&!q.end;j++){if(q.pr<3)f=false;const a=S.code(l,f,false,m&&j===0);c.push(a);S.drive(q,a);if(!q.end)S.drive(q,a);q.ev.length=0;if(q.down>0)break}

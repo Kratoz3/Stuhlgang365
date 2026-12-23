@@ -1,0 +1,11 @@
+// 100 Fahrten für das Reel: node tools/reel/feld.mjs <teil> <teile> <datei>. Könner suchen ihren Weg, Hobbyfahrer steuern ungenau und stürzen
+import * as S from '../../public/sim.js';import {suche} from '../bot.mjs';import {writeFileSync} from 'node:fs';
+const K=await import('../../public/karten/geschrumpft.js');S.use(K);
+const A=[-712,0],W={mitte:[A,[-600,0],[-200,0],[200,0]],regal:[A,[-668,0],[-640,-176],[-96,-180],[40,-172],[300,-60]],lineal:[A,[-640,-20],[-486,-114],[-190,-114],[40,-120],[130,-120],[300,-40]],tasten:[A,[-600,14],[-470,58],[-250,58],[-50,30],[200,0]],murmel:[A,[-640,40],[-470,108],[330,108],[430,60]],buecher:[A,[-640,60],[-450,200],[-160,203],[60,176],[380,174],[450,90]],klotz:[A,[-600,0],[-200,0],[100,31],[330,31],[430,10]],karten:[A,[-600,0],[-200,-10],[150,-36],[330,-37],[430,-10]],katze:[A,[-600,-20],[-240,-90],[-124,-163],[40,-173],[300,-60]],socke:[A,[-600,-10],[-200,-40],[100,-70],[340,-80],[416,-135],[500,-135]],bruecke:[A,[-600,-10],[-240,-80],[20,-121],[130,-121],[300,-30]],steine:[A,[-600,30],[-300,120],[-60,170],[60,174],[380,174],[450,80]]};
+const spur=(L,d)=>x=>{const e=[...L,[540,0],[640,0]];for(let i=1;i<e.length;i++)if(x<e[i][0]){const [a,u]=e[i-1],[b,v]=e[i];return u+(v-u)*S.ease(S.clamp((x-a)/(b-a),0,1))+(x>-600&&x<480?d:0)}return 0};
+const N=Object.keys(W),[t,n,z]=process.argv.slice(2),R=S.rng(100+ +t),O=[];
+for(let i=+t;i<150;i+=+n){const w=N[i%N.length],r=suche({spur:spur(W[w],(R()-.5)*8),zug:i%3?.35:.8,seed:300+i,tempo:[46,99,60,38,30][i%5],breite:[60,150,90][i%3],takt:[9,8,11][i%3]});if(r)O.push({w,art:'k',...r})}
+for(let i=+t;i<260;i+=+n){const w=N[i%N.length],r=S.rng(9000+i),st=[.04,.1,.18][i%3],L=[...W[w].slice(1),[540,0],[582,0],[606,0]].map(([x,z],k,a)=>k>a.length-4?[x,z]:[x+(r()-.5)*8,z+(r()-.5)*(6+60*st)]),p=S.newRun(),m={i:0},C=[];let u=[0,0,0],f=0,v=22+r()*30,dr=0;
+  while(!p.end&&p.t<75){if(p.n%8===0){u=S.pilot(p,L,m);dr=dr*.85+(r()-.5)*st*2.2}const s=S.speed(p),j=!p.air&&s>24&&r()<.004,tk=p.air&&!p.tr&&p.ab>1.2&&r()<.02,c=S.code(S.clamp(u[0]+dr,-1,1),u[1]&&s<v,u[2]||tk&&r()<.5,j||tk);C.push(c);S.drive(p,c);if(!p.end)S.drive(p,c)}
+  O.push({w,art:'h',log:S.enc(C),t:p.end?p.t:null,tricks:p.tricks,crashes:p.crashes,ways:[...p.ways],x:p.x|0})}
+writeFileSync(z,JSON.stringify(O));

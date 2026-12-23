@@ -56,3 +56,7 @@ Nachrichten stehen immer in der Verwaltung. Damit sie zusätzlich ins Postfach g
 ## Was der Server prüft
 
 Jeder Lauf kommt als Protokoll der Lenkbewegungen an und wird nachgefahren. Es zählt nur die Zeit, die dabei herauskommt. Kopien fremder Läufe werden erkannt. Nicht erkennbar ist ein Programm, das selbst fährt: Solche Zeiten kann man in der Verwaltung verstecken.
+
+## Reel mit 100 Fahrten
+
+`tools/reel/feld.json` enthält 100 simulierte Fahrten mit Namen und Aussehen, `drehbuch100.py` die Einstellungen und Sätze. Testserver starten, dann `python3 tools/reel/reel100.py stimme`, `info`, `python3 tools/reel/ton100.py` und `reel100.py film 0 5000 aus.mp4`. Eigene Sprachaufnahmen kommen als `0.wav` bis `13.wav` nach `arbeit100/ein`, die Länge der Einstellungen richtet sich danach.
