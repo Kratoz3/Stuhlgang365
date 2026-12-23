@@ -57,8 +57,17 @@ function makeRacer(L){
     if(cut==='Afro')m.push(['ball',[0,1.72,-.1],[.86,.74,.76],hair]);
     if(cut==='Antennen')for(const d of[-1,1])m.push(['cone',[d*.24,1.84,-.06],[.13,.46,.13],hair,[0,0,-d*.5]],['ball',[d*.17,1.68,-.06],[.12,.1,.12],'#e02b20']);
     if(cut==='Mönch'){back();m.push(['box',[.16,1.5,-.06],[.05,.16,.28],hair],['box',[-.16,1.5,-.06],[.05,.16,.28],hair],['box',[0,1.57,.13],[.3,.05,.04],hair])}}
-  const eyes=()=>m.push(...both(d=>[['box',[d*.07,1.5,.145],[.05,.05,.012],'#2a1c2b']]));
-  if(!['Riesenaugen','Gurkenmaske'].includes(face))eyes();
+  /* ----- Mimik: Augen, Brauen und Mund sind einzelne Klötzchen und werden je nach Lage getauscht. Wandert beim Sturz mit dem Kopf mit ----- */
+  const mimik=(()=>{const g=G();g.position.y=1.46;man.add(g);const AU='#2a1c2b',ZA='#fffdf6',RO='#d9486a',HO='#4a1620',br=['#ece6dc','#a39ca8'].includes(hair)?'#6b5f6e':hair,blind=face==='Riesenaugen'||face==='Gurkenmaske'||ex==='Brille',stumm=face==='Entenschnabel';
+    const bart=['Schnauzer','Zwirbelbart'].includes(face),mz=face==='Vollbart'?.182:face==='Gurkenmaske'?.16:.15,my=bart?-.137:-.1,by=face==='Riesenaugen'?.235:ex==='Brille'?.135:.12,wahl=l=>{const o={};for(const n in l){const q=G();if(l[n].length)part(q,l[n]);q.visible=false;g.add(q);o[n]=q}return o};
+    const M=(x,y,w,h,c,z=0,r=0)=>['box',[x,my+y,mz+z],[w,h,.014],c,[0,0,r]],E=(d,x,y,w,h,c,z=0,r=0)=>['box',[d*.075+d*x,.045+y,.15+z],[w,h,.012],c,[0,0,d*r]];
+    const augen=wahl(blind?{}:{auf:both(d=>[E(d,0,0,.05,.06,AU)]),gross:face==='Monokel'?both(d=>[E(d,0,0,.055,.075,AU)]):both(d=>[E(d,.004,.008,.108,.12,ZA),E(d,-.006,.004,.045,.055,AU,.009)]),eng:both(d=>[E(d,0,-.004,.08,.024,AU)]),zu:both(d=>[E(d,0,-.008,.075,.015,AU)]),bogen:both(d=>[E(d,-.02,0,.05,.018,AU,0,.65),E(d,.02,0,.05,.018,AU,0,-.65)]),kreuz:both(d=>[E(d,0,0,.1,.022,AU,0,.785),E(d,0,0,.1,.022,AU,0,-.785)])});
+    const B=(y,r,x=0)=>both(d=>[['box',[d*(.08+x),by+y,.162],[.095,.024,.022],br,[0,0,d*r]]]),brauen=wahl({ruhig:B(0,0),hoch:B(.045,-.12),boese:B(-.02,.42,-.006),sorge:B(.03,-.42)});
+    const mund=wahl(stumm?{}:{strich:[M(0,0,.09,.018,AU)],klein:[M(0,-.008,.055,.062,HO)],grins:[M(0,-.004,.17,.07,HO),M(0,.012,.15,.034,ZA,.008),M(-.09,.028,.024,.03,AU,.002),M(.09,.028,.024,.03,AU,.002)],zaehne:[M(0,0,.165,.072,HO),M(0,0,.148,.054,ZA,.008),...[-.045,0,.045].map(x=>M(x,0,.006,.054,AU,.014)),M(0,0,.148,.007,AU,.014)],
+      schrei:[['box',[0,my-.1,mz-.07],[.2,.09,.13],face==='Vollbart'?hair:skin],M(0,-.035,.125,.145,HO),M(0,.024,.1,.024,ZA,.008),M(0,-.08,.075,.04,RO,.008)],wellig:[M(-.045,0,.045,.02,AU,0,.5),M(0,0,.045,.02,AU,0,-.5),M(.045,0,.045,.02,AU,0,.5)]});
+    const LAGE={ruhig:['auf','ruhig','strich'],druck:['eng','boese','zaehne'],luft:['gross','hoch','klein'],flip:['gross','hoch','schrei'],angst:['gross','sorge','zaehne'],froh:['bogen','hoch','grins'],x:['kreuz','sorge','wellig'],genuss:['zu','ruhig','grins']};let jetzt='';
+    const zeig=(o,n)=>{for(const k in o)o[k].visible=k===n};
+    return{g,set(n,t=0){let [a,b,c]=LAGE[n]||LAGE.ruhig;if(a==='auf'&&t%3.4<.13)a='zu';const k=a+b+c;if(k===jetzt)return;jetzt=k;zeig(augen,a);zeig(brauen,b);zeig(mund,c)}}})();mimik.set('ruhig',1);
   if(face==='Schnauzer')m.push(['box',[0,1.385,.165],[.2,.06,.05],hair]);
   if(face==='Zwirbelbart')m.push(['box',[0,1.39,.165],[.24,.045,.04],hair],...both(d=>[['box',[d*.15,1.42,.16],[.05,.1,.04],hair,[0,0,-d*.5]],['ball',[d*.18,1.48,.16],[.07,.07,.05],hair]]));
   if(face==='Vollbart')m.push(['box',[0,1.33,.07],[.32,.16,.2],hair],['box',[0,1.22,.09],[.2,.14,.12],hair],['box',[0,1.4,.155],[.2,.04,.03],hair]);
@@ -93,9 +102,9 @@ function makeRacer(L){
   if(fuel==='Ketchup'){cy(.08,.34,.64,'#d3231b');nose('#d3231b');cy(.1,.35,.3,'#fff6e6');f.push(['ball',[gx,.99,.1],[.18,.05,.18],'#d3231b']);cy(-.28,.26,.1,'#fff');f.push(['cone',[gx,.82,-.5],[.24,.4,.24],'#fff',[-H,0,0]])}
   if(fuel==='Konfetti'){cy(.05,.3,.86,'#6a4fb0');for(const [z,k] of[[.38,GOLD],[.12,'#ff7ab8'],[-.14,GOLD]])cy(z,.33,.07,k);f.push(['taper',[gx,.82,-.52],[.5,.32,.5],GOLD,[H,0,0]])}
   const tool=part(man,f),kit={mesh,tool,hat,hatY:hat.position.y,body:m.slice(0,iB),head:m.slice(iH),arm,thigh,shin,shoe,skin};
-  return {g,piv,inner,chair,man,mov,gx,kit,top:new T.Box3().setFromObject(g).max.y};
+  return {g,piv,inner,chair,man,mov,gx,kit,mimik,top:new T.Box3().setFromObject(g).max.y};
 }
 function makeGhost(color,label,l){const mt=new T.MeshBasicMaterial({color,transparent:true,opacity:.34,depthWrite:false}),r={};
-  r.dress=l=>{const key=JSON.stringify(LK.map(k=>l[k]));if(r.key===key)return;r.key=key;const vis=r.g?.visible||false;if(r.g){scene.remove(r.g);r.g.traverse(o=>{if(o!==r.l)o.geometry?.dispose()})}Object.assign(r,makeRacer(l));r.g.traverse(o=>{if(o.isMesh)o.material=mt});if(r.l)r.g.add(r.l);r.g.visible=vis;scene.add(r.g)};
+  r.dress=l=>{const key=JSON.stringify(LK.map(k=>l[k]));if(r.key===key)return;r.key=key;const vis=r.g?.visible||false;if(r.g){scene.remove(r.g);r.g.traverse(o=>{if(o!==r.l)o.geometry?.dispose()})}Object.assign(r,makeRacer(l));r.mimik.g.visible=false;r.g.traverse(o=>{if(o.isMesh)o.material=mt});if(r.l)r.g.add(r.l);r.g.visible=vis;scene.add(r.g)};
   r.tag=s=>{if(r.txt===s)return;r.txt=s;if(r.l){r.g.remove(r.l);r.l.material.map.dispose();r.l.material.dispose();r.l.geometry.dispose()}r.l=text(s,1.8,.4,'',"#ffffff",.8);r.l.position.y=2.5;r.l.rotation.y=Math.PI;r.g.add(r.l)};r.dress(l);r.tag(label);return r}
 return{makeRacer,makeGhost}}

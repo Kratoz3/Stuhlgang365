@@ -41,7 +41,7 @@ function gitter(){if(FERTIG.has(M)){NAH=FERTIG.get(M);return}FERTIG.set(M,NAH=ne
   CAN.forEach((c,i)=>rund('c',i,c.x,c.z,2));PROP.forEach((o,i)=>rund('p',i,o.x,o.z,2));for(const d of PAD)if(d.r)rund('d',d,d.x,d.z,d.r+1);else put('d',d,d.x0,d.x1,d.z0,d.z1)}
 
 /* ---------- Fahrphysik ---------- */
-export const newRun=()=>({x:START.x,z:START.z,y:START.y,h:START.h,w:0,vx:8*sin(START.h),vz:8*cos(START.h),vy:0,t:0,n:0,pr:100,empty:false,fire:false,air:false,brake:false,wet:false,down:0,lean:0,tr:null,tb:0,jb:0,ab:0,js:false,combo:[],tricks:0,crashes:0,got:new Set,gone:new Set,ways:new Set,zone:'',safe:[],st:0,rec:[],rt:0,log:[],end:null,ev:[],hit:null,pad:0,quiet:false});
+export const newRun=()=>({x:START.x,z:START.z,y:START.y,h:START.h,w:0,vx:8*sin(START.h),vz:8*cos(START.h),vy:0,t:0,n:0,pr:100,empty:false,fire:false,air:false,brake:false,wet:false,down:0,lean:0,tr:null,tb:0,rw:0,la:-1,jb:0,ab:0,js:false,combo:[],tricks:0,crashes:0,got:new Set,gone:new Set,ways:new Set,zone:'',safe:[],st:0,rec:[],rt:0,log:[],end:null,ev:[],hit:null,pad:0,quiet:false});
 export const speed=p=>Math.sqrt(p.vx*p.vx+p.vz*p.vz);
 export function floor(x,z,y){let f=ground(x,z);const N=nah(x,z);
   for(const b of N.s)if(b.y1<=y+.45&&b.y1>f&&x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1)f=b.y1;
@@ -115,8 +115,11 @@ export function step(p,steer,fire,brake,trick){
   p.ab=p.air?p.ab+DT:0;if(!p.air)p.js=false;p.jb=Math.max(0,p.jb-DT);const boden=!p.air||p.ab<.15&&!p.js;
   if(trick&&boden)p.jb=.12;else if(trick&&!p.tr&&p.vy<0&&p.y-f<-p.vy*.16){p.jb=.2;trick=false}
   if(p.jb>0&&boden){p.vy=Math.min(17,Math.max(p.vy,-7)+PHYS.sprung*(p.wet?.6:1));p.air=p.js=true;p.jb=p.tb=0;p.ab=1;trick=false;p.ev.push('sprung')}
+  if(trick)p.rw=brake?4:0; // Trick mit Bremse (runterziehen) dreht rückwärts
   p.tb=trick?.18:Math.max(0,p.tb-DT);
-  if(p.air&&!p.tr&&p.tb>0){p.tb=0;const k=Math.abs(steer)>.3?Math.sign(steer):0;p.tr={k,t:0,d:k?.4:.52};p.ev.push('whoosh')}
+  if(p.air&&!p.tr&&p.tb>0){p.tb=0;const k=Math.abs(steer)>.3?Math.sign(steer):0;
+    // Welcher Flip es wird, entscheidet der Zufall. Er hängt am Zeitpunkt, damit Replay und Geister denselben zeigen: 0 bis 3 vorwärts, 4 bis 7 rückwärts
+    let v=p.n*2654435761>>>0>>>30;if(v===p.la)v=v+1&3;p.la=v;p.tr={k,t:0,d:k?.4:.52,art:p.rw+v};p.ev.push('whoosh:'+(k?'':p.tr.art))}
   if(p.tr){p.tr.t+=DT;if(p.tr.t>=p.tr.d){p.combo.push(p.tr.k?1:0);p.tr=null}}
   for(const i of N.c){const c=CAN[i];if(!p.got.has(i)&&Math.abs(p.x-c.x)<1.5&&Math.abs(p.z-c.z)<1.5&&Math.abs(p.y-c.y)<1.8){p.got.add(i);p.pr=100;p.empty=false;p.ev.push('can:'+i)}}
   if(!p.air&&p.pad<=0)for(const d of N.d)if((d.y===undefined||Math.abs(p.y-d.y)<1.2)&&(d.r?(p.x-d.x)**2+(p.z-d.z)**2<d.r*d.r&&(d.hoch||fx*d.dx+fz*d.dz>.4):p.x>d.x0&&p.x<d.x1&&p.z>d.z0&&p.z<d.z1&&fx>.4)){if(d.hoch){p.vy=d.hoch;p.air=p.js=true;p.ab=1;p.pad=.1;p.ev.push('feder');break}p.pad=.45;p.ev.push('pad');break}
@@ -126,7 +129,7 @@ export function step(p,steer,fire,brake,trick){
   record(p);
   if(p.x>HOME.gate&&p.x<HOME.gate+10&&Math.abs(p.z-(HOME.z||0))<HOME.w){p.end='done';p.ev.push('done')}
 }
-function record(p){if(p.quiet)return;if(p.t>=p.rt){p.rt+=1/20;const q=p.tr?ease(p.tr.t/p.tr.d)*TAU:0;p.rec.push([+p.x.toFixed(2),+p.z.toFixed(2),+p.y.toFixed(2),+p.h.toFixed(3),p.fire?1:0,p.tr&&p.tr.k?+(q*p.tr.k).toFixed(2):0,p.tr&&!p.tr.k?+q.toFixed(2):0,p.down>0?1:0])}}
+function record(p){if(p.quiet)return;if(p.t>=p.rt){p.rt+=1/20;const q=p.tr?ease(p.tr.t/p.tr.d)*TAU:0;p.rec.push([+p.x.toFixed(2),+p.z.toFixed(2),+p.y.toFixed(2),+p.h.toFixed(3),p.fire?1:0,p.tr&&p.tr.k?+(q*p.tr.k).toFixed(2):0,p.tr&&!p.tr.k?+q.toFixed(2):0,p.down>0?1:0,p.tr?.art||0])}}
 // Wie schnell der Boden unter einem wegfällt. Damit bleibt man nach der Landung am Hang, statt weiterzuhüpfen
 function hang(p){const e=.03;return clamp((floor(p.x+p.vx*e,p.z+p.vz*e,p.y+.2)-floor(p.x,p.z,p.y+.2))/e,PHYS.tief,8)}
 function land(p,h=0){const s=clamp((h-p.vy)/16,0,1);p.vy=0;p.ev.push('land:'+s.toFixed(2));if(p.tr&&p.tr.t>p.tr.d*.78){p.combo.push(p.tr.k?1:0);p.tr=null}

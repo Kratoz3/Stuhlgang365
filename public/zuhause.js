@@ -111,7 +111,7 @@ export function zuhause(K,ort,garten={}){
     if(!d.live){d.on();d.root.position.set(0,0,0)}
     // Der Stuhl bleibt an der Schwelle hängen, überschlägt sich hinterher und bleibt neben der Tür liegen
     r.piv.rotation.set(0,0,0);{const w=teil(c,0,1.45),e=1-(1-w)**2,a=e*(12.566+1.5);P(HS-.7+3.1*e,2.1*e,y0-.2*e+.05+hop(c,.56,1.05)+hop(c,.42,.5,.56)+hop(c,.26,.16,.98),r.g.position);r.g.rotation.set(0,at()+e*2.2,0,'YXZ');r.chair.rotation.set(a,0,e*.35,'YXZ');r.chair.position.copy(v.set(0,.55,0).applyEuler(r.chair.rotation)).multiplyScalar(-1);r.chair.position.y+=.55}
-    haltung(c);
+    haltung(c);r.mimik?.set(k<0?'flip':k<KIPP?'angst':k<FANG?'luft':(k-FANG-1.6)%4.2<1.9&&k>FANG+1.6?'genuss':'froh',t);
     if(k<0){ // Flug: echte Wurfbahn. Gedreht wird immer um dieselbe Querachse durch den Schwerpunkt, die Schraube um die Körperachse
       const u=clamp(c/FLUG,0,1),y=.02*(1-u)+4*HOCH*u*(1-u),s=lerp(HS-1,SO-.02,u),j=Math.sin(t*38),q=sm(c/.08)*(1-sm((c-.15)/.08));
       for(const [i,g] of[[WL,1],[WR,-1],[FL,-1],[FR,1]])pts[i].y+=j*g*.1*q;strecken();
@@ -143,7 +143,7 @@ export function zuhause(K,ort,garten={}){
   function stepRag(f,t){const {r,o}=f,d=r.doll,c=t-f.door,b=c-BONK;moebel(-9);f.drink=0;door.visible=c<.02;broken.visible=!door.visible;if(!d.live){d.on();d.root.position.set(0,0,0)}
     // Hocker bekommt einen Stoß, die Katze flüchtet und macht es sich danach auf seinem Bauch bequem
     put(pouf,SO-1.05+.2*sm(teil(b,0,.3)),0,hop(b,.26,.16),0,b>0&&b<.26?-Math.sin(b/.26*Math.PI)*.25:0);put(table,SO+.2,-1.95,0,0,0,b>0&&b<.6?Math.sin(b*24)*.13*(1-b/.6):0);
-    {const u=teil(b,.02,.5),w=teil(b,1.75,2.3),atm=Math.sin(t*2.1)*.012;put(cat,lerp(lerp(SO-.1,SO+.1,u),sL+.16,w),lerp(lerp(.78,1.02,u),0,w),lerp(lerp(.66,1,u),.36+atm,w)+hop(b,.48,.7,.02)+hop(b,.55,.5,1.75),Math.PI+u*6.283,0)}
+    {const u=teil(b,.02,.5),w=teil(b,1.75,2.3),atm=Math.sin(t*2.1)*.012;r.mimik?.set(c<FALL?'flip':b<0?'angst':b<1?'x':f.beer<t?'froh':'ruhig',t);put(cat,lerp(lerp(SO-.1,SO+.1,u),sL+.16,w),lerp(lerp(.78,1.02,u),0,w),lerp(lerp(.66,1,u),.36+atm,w)+hop(b,.48,.7,.02)+hop(b,.55,.5,1.75),Math.PI+u*6.283,0)}
     // Der Stuhl kommt nach, ganz gemütlich
     const w=teil(c,2.5,4.3),e=1-(1-w)**2;r.chair.visible=w>0;r.piv.rotation.set(0,0,0);r.chair.rotation.set(0,0,0);r.chair.position.set(0,0,0);P(lerp(HS-2,HS+6.5,e),-1.95*sm(e*1.25-.2),y0+.06,r.g.position);r.g.rotation.set(0,at()+e*7.2,0,'YXZ');
     let s,x=0,h,phi=Math.PI/2,tau=0;
