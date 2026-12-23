@@ -60,3 +60,7 @@ Jeder Lauf kommt als Protokoll der Lenkbewegungen an und wird nachgefahren. Es z
 ## Reel mit 100 Fahrten
 
 `tools/reel/feld.json` enthält 100 simulierte Fahrten mit Namen und Aussehen, `drehbuch100.py` die Einstellungen und Sätze. Testserver starten, dann `python3 tools/reel/reel100.py stimme`, `info`, `python3 tools/reel/ton100.py` und `reel100.py film 0 5000 aus.mp4`. Eigene Sprachaufnahmen kommen als `0.wav` bis `13.wav` nach `arbeit100/ein`, die Länge der Einstellungen richtet sich danach.
+
+## Tagesreel mit Sprachaufnahme
+
+`tools/reel/drehbuch200.py` legt Einstellungen und Untertitel auf die Sekunden einer fertigen Aufnahme (`arbeit200/stimme.mp3`). Alle Fahrten starten am selben Punkt. Testserver starten, dann `reel200.py info`, `ton200.py`, `reel200.py film 0 5000 bild.mp4`, danach Bild und `ton.wav` zusammenfügen.
