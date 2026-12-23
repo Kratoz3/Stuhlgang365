@@ -21,6 +21,10 @@ Bürostuhl-Rennen auf großen offenen Karten. Jeden Tag eine Karte, dazu Bestenl
 
 Eine bestimmte Karte öffnen: `/?karte=bergstadt`
 
+## Reel erstellen
+
+In `tools/reel`: `drehbuch.py` (Fahrer, Schnitte, Sprechertext), `film.js` (Bild und automatische Kameraregie), `ton.py` (Musik, Geräusche, Stimme). Testserver starten, dann `python3 reel.py ton1`, `reel.py info`, `ton.py`, `reel.py film 0 9999 film.mp4` und beides mit ffmpeg zusammenfügen. Stimme: Thorsten-Voice über Piper.
+
 ## Veröffentlichen
 
 1. Bei Cloudflare unter Workers dieses GitHub-Repository verbinden. Datenbank und Tabellen entstehen von selbst.
