@@ -15,7 +15,7 @@ export const ramp=(x0,x1,z0,z1,a,b,d='x',k='rampe')=>({x0,x1,z0,z1,a,b,d,k});
 export const rampY=(r,x,z)=>r.a+(r.b-r.a)*(r.d==='x'?clamp((x-r.x0)/(r.x1-r.x0),0,1):clamp((z-r.z0)/(r.z1-r.z0),0,1));
 export const pick=(R,L)=>L[R()*L.length|0];
 // Kleinkram, der einfach wegfliegt. Masse bremst
-export const MASS={stand:.14,basket:.06,pallet:.2,cone:.03,bin:.08,cart2:.12,pyramid:.12,plant:.06,table:.12,scooter:.07,cement:.16,barrow:.12,customer:.1,dixi:.22,box:.1,trolley:.12,sofa:.18,zwerg:.05,koffer:.04,schild:.05,skier:.1,schneemann:.07,boss:.12,schlitten:.05,waesche:.04,lampe:.07,antenne:.04,taube:.02,dreieck:.02,stuhl:.04,grill:.08,kuh:.2,pfosten:.02,bake:.04,schranke:.03,dose:.02};
+export const MASS={stand:.14,basket:.06,pallet:.2,cone:.03,bin:.08,cart2:.12,pyramid:.12,plant:.06,table:.12,scooter:.07,cement:.16,barrow:.12,customer:.1,dixi:.22,box:.1,trolley:.12,sofa:.18,zwerg:.05,koffer:.04,schild:.05,skier:.1,schneemann:.07,boss:.12,schlitten:.05,waesche:.04,lampe:.07,antenne:.04,taube:.02,dreieck:.02,stuhl:.04,grill:.08,kuh:.2,pfosten:.02,bake:.04,schranke:.03,dose:.02,mast:.07};
 export const prop=(k,x,z,a=0,y)=>({k,x,z,r:['stand','pallet','table'].includes(k)?.85:.55,m:MASS[k],a,...(y===undefined?{}:{y})});
 // Rand als Rechteck mit runden Ecken
 export const frame=(x0,x1,z0,z1,r)=>(x,z)=>{const mx=(x0+x1)/2,mz=(z0+z1)/2,ax=(x1-x0)/2-r,az=(z1-z0)/2-r,dx=x-mx,dz=z-mz,qx=Math.abs(dx)-ax,qz=Math.abs(dz)-az;if(qx<=0&&qz<=0)return null;
@@ -54,7 +54,9 @@ function bounce(p,nx,nz,pen,what,ux=0,uz=0){p.x+=nx*pen;p.z+=nz*pen;const vn=(p.
   // an der Wand entlang drehen, damit man nicht hängen bleibt
   const fx=sin(p.h),fz=cos(p.h),fn=fx*nx+fz*nz;if(fn<0)p.h+=(fz*nx-fx*nz>0?1:-1)*Math.min(.02,-fn*.024)}
 // Decken: Wer von unten gegen eine Brücke springt, stößt sich nur den Kopf
-function kopf(p,b){if(!PHYS.decke||!(b.y0>0)||p.y>=b.y0||p.y+1.5<=b.y0||p.x<=b.x0||p.x>=b.x1||p.z<=b.z0||p.z>=b.z1||b.y0-floor(p.x,p.z,p.y)<2)return false;p.y=b.y0-1.5;p.vy=Math.min(0,p.vy);return true}
+// dick = so stark ist eine schräge Platte. Ihre Unterseite läuft dann parallel zur Oberseite, ohne dick gilt die waagerechte Unterkante y0
+export const unten=(b,x,z)=>b.dick===undefined?b.y0??-9:rampY(b,x,z)-b.dick;
+function kopf(p,b){if(!PHYS.decke||p.x<=b.x0||p.x>=b.x1||p.z<=b.z0||p.z>=b.z1)return false;const u=unten(b,p.x,p.z);if(!(u>0)||p.y>=u-.3||p.y+1.5<=u||u-floor(p.x,p.z,p.y)<2)return false;p.y=u-1.5;p.vy=Math.min(0,p.vy);return true}
 export function step(p,steer,fire,brake,trick){
   p.t+=DT;p.n++;
   if(p.down>0){p.down-=DT;p.fire=false;p.pr=Math.min(100,p.pr+25*DT);if(p.down<=0){const s=p.safe[0]||START;Object.assign(p,{x:s.x,z:s.z,y:s.y,h:s.h,w:0,vx:0,vz:0,vy:0,air:false,down:0,tr:null,combo:[],safe:[s]});p.ev.push('up')}record(p);return}
@@ -79,7 +81,8 @@ export function step(p,steer,fire,brake,trick){
   vf=clamp(vf+a*DT,-7,PHYS.vmax);vl=clamp(vl,-20,20);p.vx=vf*fx+vl*lx;p.vz=vf*fz+vl*lz;p.lean=vl;
   p.x+=p.vx*DT;p.z+=p.vz*DT;
   /* Wände, Rampenseiten, Rundes */
-  const N=nah(p.x,p.z),side=(b,y1)=>{if(p.y>=y1-.45||p.y+1.5<=(b.y0??-9))return;const nx=clamp(p.x,b.x0,b.x1),nz=clamp(p.z,b.z0,b.z1);let dx=p.x-nx,dz=p.z-nz;const d2=dx*dx+dz*dz;if(d2>=R0*R0)return;
+  // Wer nur knapp gegen eine Unterkante kommt, verunglückt nicht: kopf() drückt ihn im nächsten Schritt darunter
+  const N=nah(p.x,p.z),side=(b,y1)=>{const nx=clamp(p.x,b.x0,b.x1),nz=clamp(p.z,b.z0,b.z1);if(p.y>=y1-.45||p.y+1.5<=(b.dick===undefined?b.y0??-9:unten(b,nx,nz))+(PHYS.decke?.7:0))return;let dx=p.x-nx,dz=p.z-nz;const d2=dx*dx+dz*dz;if(d2>=R0*R0)return;
     // Knapp unter der Kante: der Stuhl zieht sich noch hoch
     if(PHYS.kante&&p.vy>-10&&p.y>y1-(p.air?PHYS.kante:.75)&&p.vx*dx+p.vz*dz<=0){if(p.y<y1-.5)p.ev.push('kante');p.y=y1+.02;p.vy=Math.max(p.vy,1.5);p.air=true;p.vx*=.95;p.vz*=.95;return}
     if(d2>1e-9){const d=Math.sqrt(d2);bounce(p,dx/d,dz/d,R0-d,b)}

@@ -96,7 +96,7 @@ const gBot=makeGhost('#6d5a80','Praktikant (Bot)',INTERN),gOwn=makeGhost('#2fae9
 
 /* ---------- Spielzustand ---------- */
 let mode='menu',p=S.newRun(),shake=0,slow=1,crash=null,fin=null,film=null,last=null,endAt=0,time=0,camH=p.h,camD=6,F=70,acu=0,prev=performance.now(),spitze=0,kick=0,where='',flying=[],paused=false;
-const inp={l:false,r:false,u:false,dn:false,ff:false,tk:false,drag:0,raw:0,ry:0,id:null,fid:null,tid:null,lx:0,ax:0,ay:0,cx:0,dir:0,d0:0,th:0};
+const inp={l:false,r:false,u:false,dn:false,ff:false,tk:false,drag:0,raw:0,ry:0,id:null,fid:null,tid:null,lx:0,ax:0,ay:0,cx:0,dir:0,d0:0,th:0,ts:null,sp:[],scharf:true,wx:0,wy:0};
 const st=$('stick'),pad=$('pad'),fb=$('fire'),tb=$('trick'),hud=$('hud');
 const show=(...ids)=>{for(const i of['hud','menu','end','film','how'])$(i).hidden=!ids.includes(i);hud.classList.remove('how','home');$('oben').hidden=!(ids.includes('hud')||ids.includes('end'))||ids.includes('how')};
 function reset(){if(crash)crash.end();if(fin)home.end(fin);home.reset();crash=fin=null;me.g.visible=blob.visible=true;me.piv.rotation.set(0,0,0);welt.aufstellen();flying=[];slow=1;shake=0;camH=S.START.h;camD=6;camY=null}
@@ -214,15 +214,15 @@ let sure=0;$('wipe').onclick=async()=>{if(Date.now()-sure>6000){sure=Date.now();
 $('share').onclick=async e=>{e.currentTarget.blur();const o={title:document.title,text:'Ich hatte heute in '+fmt(last.t)+' s Feierabend. Schaffst du das schneller?',url:location.origin};try{if(navigator.share)await navigator.share(o);else{await navigator.clipboard.writeText(o.text+' '+o.url);$('share').textContent='Link kopiert';setTimeout(()=>$('share').textContent='Teilen',1800)}}catch(x){}};
 
 /* ---------- Eingabe ---------- */
-// Lenkart "joy" (Joystick), "drag" (wischen dreht den Stuhl) oder "btn" (Pfeiltasten), feel 0 ruhig, 1 normal, 2 direkt
-const pref={m:'joy',feel:1};try{const v=JSON.parse(localStorage.getItem('feierabend:steer')||'{}');if(v.m==='drag'||v.m==='btn')pref.m=v.m;if([0,1,2].includes(v.feel))pref.feel=v.feel}catch(e){}
+// Lenkart "joy" (Joystick), "wisch" (rechter Daumen macht alles außer Schub), "drag" (ziehen dreht den Stuhl) oder "btn" (Pfeiltasten), feel 0 ruhig, 1 normal, 2 direkt
+const pref={m:'joy',feel:1};try{const v=JSON.parse(localStorage.getItem('feierabend:steer')||'{}');if(['drag','btn','wisch'].includes(v.m))pref.m=v.m;if([0,1,2].includes(v.feel))pref.feel=v.feel}catch(e){}
 const JOY=[93,82,54],PULL=[.0062,.0082,.011]; // Joystick: Pixel bis Vollausschlag. Ziehen: Drehung pro Pixel
 const soft=d=>{const a=Math.abs(d);return a<.06?0:Math.sign(d)*Math.pow((a-.06)/.94,1.7)}; // kleine Wege lenken fein
 // Pfeiltasten: Antippen lenkt wenig, Halten steigert sich bis zum vollen Einschlag [Anfang, Sekunden]
 const RAMP=[[.3,.5],[.42,.3],[.62,.14]];
 const steer=()=>{const k2=(inp.r?1:0)-(inp.l?1:0);if(k2)return k2;if(!coarse)return 0;if(pref.m==='drag'){let e=inp.th-p.h;e-=Math.round(e/TAU)*TAU;return clamp(-e*3.4,-1,1)}if(pref.m==='btn'){const [a,t]=RAMP[pref.feel];return inp.dir*Math.min(1,a+(1-a)*Math.max(0,p.t-inp.d0)/t)}return inp.drag};
-const fire=()=>inp.u||inp.ff,brake=()=>inp.dn||inp.ry>.62&&Math.abs(inp.raw)<.75;
-const knob=()=>{if(!coarse)return;const on=inp.id!==null&&pref.m==='joy';st.classList.toggle('on',on);st.style.left=on?inp.ax-56+'px':'';st.style.top=on?inp.ay-56+'px':'';st.style.bottom=st.style.right=on?'auto':'';st.firstElementChild.style.transform=`translate(${(on?inp.raw:0)*46}px,${(on?Math.max(0,inp.ry):0)*40}px)`;};
+const fire=()=>inp.u||inp.ff,brake=()=>inp.dn||inp.ry>(pref.m==='wisch'?.86:.62)&&Math.abs(inp.raw)<.75;
+const knob=()=>{if(!coarse)return;const on=inp.id!==null&&(pref.m==='joy'||pref.m==='wisch');st.classList.toggle('on',on);st.style.left=on?inp.ax-56+'px':'';st.style.top=on?inp.ay-56+'px':'';st.style.bottom=st.style.right=on?'auto':'';st.firstElementChild.style.transform=`translate(${(on?inp.raw:0)*46}px,${(on?Math.max(0,inp.ry):0)*40}px)`;};
 const press=d=>{if(d!==inp.dir){inp.dir=d;inp.d0=p.t}[...pad.children].forEach((b,i)=>b.classList.toggle('on',d===(i?1:-1)))},lr=e=>{const b=pad.getBoundingClientRect();return e.clientX<b.left+b.width/2?-1:1};
 const ready=()=>mode==='rest',skip=()=>mode==='done'&&fin?.t>.8&&!!(endAt=.001); // Tippen im Finale zeigt sofort das Ergebnis
 const lauf=()=>['run','done','rest'].includes(mode);
@@ -232,13 +232,20 @@ addEventListener('keydown',e=>{const c=e.code,btn=e.target.tagName==='BUTTON';if
   if(mode==='run'){if(c==='ArrowLeft'||c==='KeyA')inp.l=true;else if(c==='ArrowRight'||c==='KeyD')inp.r=true;else if(c==='Space'||c==='ArrowUp'||c==='KeyW')inp.u=true;else if(c==='ArrowDown'||c==='KeyS')inp.dn=true;else if(c==='ShiftLeft'||c==='ShiftRight'||c==='KeyE')inp.tk=true;return}
   if(c!=='Space'&&c!=='Enter')return;if(skip())return;if(mode==='film'){endFilm();return}if(btn&&!['start','again'].includes(e.target.id))return;if(mode==='menu'&&!$('start').disabled&&!$('main').hidden||ready()){e.preventDefault();start()}});
 addEventListener('keyup',e=>{const c=e.code;if(c==='ArrowLeft'||c==='KeyA')inp.l=false;if(c==='ArrowRight'||c==='KeyD')inp.r=false;if(c==='Space'||c==='ArrowUp'||c==='KeyW'){inp.u=false;if(e.target.tagName==='BUTTON'&&mode==='run')e.preventDefault()}if(c==='ArrowDown'||c==='KeyS')inp.dn=false});
+// Wischen mit dem rechten Daumen: schnell nach oben springt. In der Luft wird daraus ein Trick, nach oben oder unten ein Salto, zur Seite eine Schraube.
+// Langsame Bewegungen lenken nur. Nach jedem Wisch muss der Finger kurz abbremsen oder umkehren, erst dann zählt der nächste
+const luft=()=>p.air&&(p.js||p.ab>.15);
+function wisch(e){const L=inp.sp,t=e.timeStamp;L.push({t,x:e.clientX,y:e.clientY});while(L.length>2&&L[1].t<t-110)L.shift();const dx=e.clientX-L[0].x,dy=e.clientY-L[0].y,W=[44,35,27][pref.feel];
+  if(!inp.scharf){if(Math.hypot(dx,dy)<12||dx*inp.wx+dy*inp.wy<0)inp.scharf=true;return}
+  const oben=-dy>W&&-dy>Math.abs(dx)*.8,oft=luft(),seite=oft&&Math.abs(dx)>Math.max(56,W*1.5)&&Math.abs(dx)>Math.abs(dy)*1.3,unten=oft&&dy>W*1.4&&dy>Math.abs(dx);
+  if(oben||seite||unten){inp.tk=true;inp.ts=seite?Math.sign(dx)*.6:oft?0:null;inp.scharf=false;inp.wx=dx;inp.wy=dy;L.splice(0,L.length-1)}}
 addEventListener('pointerdown',e=>{if(e.target.closest('#sound,#oben,.card,.seg,#howgo'))return;if(mode==='film'){endFilm();return}if(skip())return;if(mode==='menu'){inp.tid=e.pointerId;inp.lx=e.clientX;return}if(mode!=='run'||paused)return;e.preventDefault();
   const near=b=>{const q=b.getBoundingClientRect();return!b.hidden&&Math.hypot(e.clientX-q.left-q.width/2,e.clientY-q.top-q.height/2)<q.width/2+14};
-  if(near(tb)){inp.tk=true;return}if(near(fb)||e.pointerType==='touch'&&e.clientX<innerWidth*.4&&e.clientY>innerHeight*.72){inp.ff=true;inp.fid=e.pointerId;return}
-  if(e.pointerType!=='touch'||e.clientX<innerWidth*.4||inp.id!==null)return;inp.id=e.pointerId;inp.ax=inp.cx=e.clientX;inp.ay=e.clientY;inp.drag=inp.raw=inp.ry=0;inp.th=p.h;if(pref.m==='btn')press(lr(e));knob()});
-addEventListener('pointermove',e=>{if(mode==='menu'&&e.pointerId===inp.tid){turn-=(e.clientX-inp.lx)*.012;inp.lx=e.clientX;return}if(e.pointerId!==inp.id)return;const dy=e.clientY-inp.ay;if(dy<-20)inp.ay=e.clientY+20;if(dy>74)inp.ay=e.clientY-74;inp.ry=clamp((e.clientY-inp.ay)/70,-1,1);if(pref.m==='btn'){press(lr(e));return}const mx=e.clientX-inp.cx;inp.cx=e.clientX;if(pref.m==='drag'){inp.th-=mx*PULL[pref.feel];return}
+  if(near(tb)){inp.tk=true;return}if(near(fb)||e.pointerType==='touch'&&e.clientX<innerWidth*.4&&e.clientY>innerHeight*(pref.m==='wisch'?.3:.72)){inp.ff=true;inp.fid=e.pointerId;return}
+  if(e.pointerType!=='touch'||e.clientX<innerWidth*.4||inp.id!==null)return;inp.id=e.pointerId;inp.ax=inp.cx=e.clientX;inp.ay=e.clientY;inp.drag=inp.raw=inp.ry=0;inp.th=p.h;inp.sp=[{t:e.timeStamp,x:e.clientX,y:e.clientY}];inp.scharf=true;inp.st=inp.sp[0];if(pref.m==='btn')press(lr(e));knob()});
+addEventListener('pointermove',e=>{if(mode==='menu'&&e.pointerId===inp.tid){turn-=(e.clientX-inp.lx)*.012;inp.lx=e.clientX;return}if(e.pointerId!==inp.id)return;if(pref.m==='wisch')wisch(e);const dy=e.clientY-inp.ay;if(dy<-20)inp.ay=e.clientY+20;if(dy>74)inp.ay=e.clientY-74;inp.ry=clamp((e.clientY-inp.ay)/70,-1,1);if(pref.m==='btn'){press(lr(e));return}const mx=e.clientX-inp.cx;inp.cx=e.clientX;if(pref.m==='drag'){inp.th-=mx*PULL[pref.feel];return}
   const Q=JOY[pref.feel],d=e.clientX-inp.ax;if(Math.abs(d)>Q)inp.ax=e.clientX-Math.sign(d)*Q;inp.raw=clamp(d/Q,-1,1);inp.drag=soft(inp.raw);knob()});
-for(const t of['pointerup','pointercancel'])addEventListener(t,e=>{if(e.pointerId===inp.tid)inp.tid=null;if(e.pointerId===inp.fid){inp.ff=false;inp.fid=null}if(e.pointerId===inp.id){inp.id=null;inp.drag=inp.raw=inp.ry=0;press(0)}knob()});
+for(const t of['pointerup','pointercancel'])addEventListener(t,e=>{if(e.pointerId===inp.tid)inp.tid=null;if(e.pointerId===inp.fid){inp.ff=false;inp.fid=null}if(e.pointerId===inp.id){if(pref.m==='wisch'&&t==='pointerup'&&inp.scharf){const dt=e.timeStamp-inp.st.t,dx=e.clientX-inp.st.x,dy=e.clientY-inp.st.y;if(dt<170&&(Math.hypot(dx,dy)<11||-dy>18&&-dy>Math.abs(dx)))inp.tk=true}inp.id=null;inp.drag=inp.raw=inp.ry=0;press(0)}knob()});
 const los=()=>{Object.assign(inp,{l:false,r:false,u:false,dn:false,ff:false,tk:false,drag:0,raw:0,ry:0,id:null,fid:null});press(0);knob()};
 addEventListener('blur',los);
 addEventListener('contextmenu',e=>e.preventDefault());
@@ -278,8 +285,9 @@ $('sound').classList.toggle('off',snd.stumm());$('sound').onclick=e=>{e.currentT
 let how=read('feierabend:how2')==='1';
 function showHow(){show('hud','how');hud.classList.add('how');drawPref()}
 function drawPref(){for(const b of document.querySelectorAll('#how [data-m]'))b.setAttribute('aria-pressed',b.dataset.m===pref.m);for(const b of document.querySelectorAll('#how [data-f]'))b.setAttribute('aria-pressed',+b.dataset.f===pref.feel);
-  st.hidden=!coarse||pref.m!=='joy';pad.hidden=!coarse||pref.m!=='btn';for(const b of[fb,tb])b.hidden=!coarse;
-  $('howtxt').textContent=pref.m==='btn'?'Pfeil halten dreht den Stuhl. Nach unten ziehen bremst':pref.m==='drag'?'Wischen dreht den Stuhl. Nach unten ziehen bremst':'Irgendwo auflegen und lenken. Nach unten ziehen bremst'}
+  const w=pref.m==='wisch';st.hidden=!coarse||pref.m!=='joy'&&!w;st.classList.toggle('wisch',w);$('how').classList.toggle('wisch',w);pad.hidden=!coarse||pref.m!=='btn';fb.hidden=!coarse;tb.hidden=!coarse||w;
+  $('howlinks').textContent=w?'Halten gibt Schub, egal wo links':'Zünden halten gibt Schub. Sprung hüpft, in der Luft wird es ein Trick';
+  $('howtxt').textContent=w?'Auflegen und lenken. Hochwischen oder tippen springt, in der Luft macht Wischen Tricks. Runterziehen bremst':pref.m==='btn'?'Pfeil halten dreht den Stuhl. Nach unten ziehen bremst':pref.m==='drag'?'Ziehen dreht den Stuhl. Nach unten ziehen bremst':'Irgendwo auflegen und lenken. Nach unten ziehen bremst'}
 for(const b of document.querySelectorAll('#how .seg button'))b.onclick=()=>{if(b.dataset.m)pref.m=b.dataset.m;else pref.feel=+b.dataset.f;try{localStorage.setItem('feierabend:steer',JSON.stringify(pref))}catch(e){}drawPref()};
 $('endHow').onclick=e=>{e.currentTarget.blur();showHow()};$('endHow').hidden=!coarse;drawPref();
 $('howgo').onclick=e=>{e.currentTarget.blur();how=true;write('feierabend:how2','1');start()};$('howto').onclick=()=>showHow();$('howto').hidden=!coarse;$('keys').hidden=coarse;
@@ -297,7 +305,7 @@ function pose(r,x,y,z,h,o){r.piv.rotation.set(-(o.flip||0),-(o.spin||0),0);r.g.p
   r.g.rotation.order='YXZ';r.g.rotation.set(r.pt-(o.fire?.07:0)+(o.brake?.05:0),h,r.lean);for(const [q,f] of r.mov)f(q,time,!!o.air);if(!o.ghost)r.chair.rotation.y=Math.sin(time*7)*.05}
 let foamT=0;function spray(dt){foamT+=dt*95;me.g.updateMatrixWorld(true);nz.set(me.gx,0,-.85).applyMatrix4(me.piv.matrixWorld);dv.set(Math.sin(p.h),0,Math.cos(p.h));const L=FOAM[worn.fuel]||FOAM[0];const hang=p.air?0:p.vy*(1-15/Math.max(15,S.speed(p)));while(foamT>1){foamT--;foam.add(nz,new V(p.vx-dv.x*(15+Math.random()*8)+rnd(2.2),hang-1.5+rnd(1.6),p.vz-dv.z*(15+Math.random()*8)+rnd(2.2)),.24+Math.random()*.2,.12,lerp(.62,.42,tempo),-1,L[Math.random()*L.length|0])}}
 const DICK={tanne:1.7,fels:5,baum:1.2,tower:4.6},rundum=S.ROUND.filter(o=>DICK[o.k]).map(o=>({x:o.x,z:o.z,r:DICK[o.k]*(o.s||1),y:gy(o.x,o.z)+o.h}));
-const inside=(x,y,z,m)=>rundum.some(o=>y<o.y&&(x-o.x)**2+(z-o.z)**2<o.r*o.r)||S.nah(x,z).s.some(b=>x>b.x0-m&&x<b.x1+m&&z>b.z0-m&&z<b.z1+m&&y<b.y1+m&&y>b.y0-m)||S.nah(x,z).r.some(r=>x>r.x0-m&&x<r.x1+m&&z>r.z0-m&&z<r.z1+m&&y<S.rampY(r,x,z)+m&&y>(r.y0??-1e9)-m);
+const inside=(x,y,z,m)=>rundum.some(o=>y<o.y&&(x-o.x)**2+(z-o.z)**2<o.r*o.r)||S.nah(x,z).s.some(b=>x>b.x0-m&&x<b.x1+m&&z>b.z0-m&&z<b.z1+m&&y<b.y1+m&&y>b.y0-m)||S.nah(x,z).r.some(r=>x>r.x0-m&&x<r.x1+m&&z>r.z0-m&&z<r.z1+m&&y<S.rampY(r,x,z)+m&&y>S.unten(r,x,z)-m);
 const VM=S.PHYS.vmax,flott=v=>calm?0:clamp((v-12)/(VM*.94-12),0,1);
 // Bei Tempo rückt die Kamera tiefer und näher, der Blickwinkel geht auf: die Welt fliegt schneller vorbei, der Stuhl bleibt gleich groß
 function chase(dt,x,y,z,h,v){const port=innerHeight>innerWidth,u=flott(v);tempo=lerp(tempo,u,1-Math.exp(-5*dt));kick=Math.max(0,kick-dt*2.4);let e=h-camH;e-=Math.round(e/TAU)*TAU;camH+=e*(1-Math.exp(-(p.air?2.6:4.6)*dt));const sn=Math.sin(camH),cs=Math.cos(camH),back=lerp(port?6.2:5.4,port?4.75:4.5,tempo),up=lerp(port?2.75:2.35,port?2:1.8,tempo)+clamp(me.top-1.95,0,.8)*.8;
@@ -342,7 +350,7 @@ const marke=(()=>{const c=document.createElement('canvas');c.width=96;c.height=1
 
 /* ---------- Schleife ---------- */
 const mm=$('smap').getContext('2d'),arrow=$('ziel').firstElementChild,dist=$('ziel').lastElementChild;let hudT=0;
-function drawHud(){$('clock').textContent=fmt(p.t);{const e=$('kmh');e.style.transform=`scale(${(1+tempo*.45).toFixed(3)})`;e.style.color=tempo>.82?'#ffd23f':''}$('kmhv').textContent=p.down>0?0:Math.round(S.speed(p)*3.6);fb.style.setProperty('--p',p.pr.toFixed(0));fb.classList.toggle('on',p.fire);fb.classList.toggle('empty',p.empty);tb.classList.toggle('on',p.air&&(p.js||p.ab>.15));{const t=p.air&&(p.js||p.ab>.15)?'Trick':'Sprung';if(tb.textContent!==t)tb.textContent=t}
+function drawHud(){$('clock').textContent=fmt(p.t);{const e=$('kmh');e.style.transform=`scale(${(1+tempo*.45).toFixed(3)})`;e.style.color=tempo>.82?'#ffd23f':''}$('kmhv').textContent=p.down>0?0:Math.round(S.speed(p)*3.6);fb.style.setProperty('--p',p.pr.toFixed(0));fb.classList.toggle('on',p.fire);fb.classList.toggle('empty',p.empty);{const t=luft()?'Trick':'Sprung';tb.classList.toggle('on',luft());if(tb.textContent!==t){tb.textContent=t;st.lastElementChild.textContent='▲ '+t}}
   const dx=S.HOME.gate-p.x,dz=(S.HOME.z||0)-p.z;arrow.style.transform=`rotate(${(camH-Math.atan2(dx,dz))}rad)`;dist.textContent=Math.round(Math.hypot(dx,dz))+' m';
   if(++hudT%2)return;mm.clearRect(0,0,SW,SH);mm.globalAlpha=.94;mm.drawImage(kartenbild,0,0,SW,SH);mm.globalAlpha=1;const X=x=>sx(x)*SW/MW,Z=z=>sz(z)*SW/MW,dot=(x,z,r,c)=>{mm.fillStyle=c;mm.strokeStyle='#fff';mm.lineWidth=2.5;mm.beginPath();mm.arc(X(x),Z(z),r,0,TAU);mm.fill();mm.stroke()};
   for(const c of S.CARS){const q=c.at(p.t);mm.fillStyle='#ffc93c';mm.fillRect(X(q.x)-3,Z(q.z)-3,6,6)}dot(S.HOME.gate+16,S.HOME.z||0,7,'#e02b20');if(pb)dot(pb[0],pb[1],5,'#8a6fb5');if(po)dot(po[0],po[1],5,'#3f8f86');
@@ -354,7 +362,7 @@ let lift=.24,pb=null,po=null;
 function tick(real){const dt=real*slow;time+=dt;shake=Math.max(0,shake-real*2.2);
   if(mode==='menu'){pose(me,p.x,p.y,p.z,p.h,{});blob.position.set(p.x,p.y+.03,p.z);menuCam();welt.fahren(time)}
   else if(mode==='run'||mode==='film'&&!fin){const live=mode==='run',m0=mode;acu+=dt;let q=0;if(film)film.t+=dt;
-    while(acu>=S.DT&&mode===m0&&!fin&&q++<24){acu-=S.DT;if(p.n%2===0){if(live){p.c=S.code(steer(),fire(),brake(),inp.tk);inp.tk=false;p.log.push(p.c)}else{if(film.i>=film.log.length){endFilm();return}p.c=film.log[film.i++]}}S.drive(p,p.c);if(p.ev.length)events(live)}if(q>23)acu=0;
+    while(acu>=S.DT&&mode===m0&&!fin&&q++<24){acu-=S.DT;if(p.n%2===0){if(live){p.c=S.code(inp.tk&&inp.ts!==null?inp.ts:steer(),fire(),brake(),inp.tk);inp.tk=false;inp.ts=null;p.log.push(p.c)}else{if(film.i>=film.log.length){endFilm();return}p.c=film.log[film.i++]}}S.drive(p,p.c);if(p.ev.length)events(live)}if(q>23)acu=0;
     welt.fahren(p.t);if(crash){crash.clock+=dt;crash.bang-=dt;if(crash.clock>.2)slow=Math.min(1,slow+dt*2.4);crash.tick(dt);if(crash.hit>.2&&crash.bang<=0){const h=Math.min(1,crash.hit);snd.noise(300+h*200,.12+h*.1,.3+h*.4);crash.bang=.09}if(crash.jet&&Math.random()<dt*70)foam.add(crash.jet.p,crash.jet.v.clone().add(new V(rnd(1.5),rnd(1.5),rnd(1.5))),.4,.1,.45,1);for(const [m,f] of me.mov)f(m,time,true);snd.mix(0,false,true);wehen(0);
       const c=crash.pos,d=5.4;tgt.lerp(c,.12);let r=d;for(let i=1;i<=9;i++)if(inside(c.x-Math.sin(camH)*d*i/9,c.y+2.4*i/9+.4,c.z-Math.cos(camH)*d*i/9,.35)){r=d*(i-1)/9;break}r=Math.max(1.3,r);{const ex=c.x-Math.sin(camH)*r,ez=c.z-Math.cos(camH)*r;eye.set(ex,Math.max(c.y+.6+2*r/d,gy(ex,ez)+.9),ez)}if(!inside(c.x,c.y+.3,c.z,0))cam.position.lerp(eye,.09);cam.lookAt(tgt)}
     else if(!fin){const s=p.tr?ease(p.tr.t/p.tr.d)*TAU:0,v=S.speed(p);pose(me,p.x,p.y,p.z,p.h,{spin:p.tr?s*p.tr.k:0,flip:p.tr&&!p.tr.k?s:0,fire:p.fire,air:p.air,vy:p.vy,w:p.w,v,brake:p.brake});if(p.fire)spray(dt);spitze=Math.max(spitze,v);const f=S.floor(p.x,p.z,p.y);blob.position.set(p.x,f+.05,p.z);blob.scale.setScalar(clamp(1-(p.y-f)*.12,.4,1));
@@ -378,5 +386,5 @@ $('day').textContent=`${DAY%100}.${(DAY/100|0)%100}., Zeit vom Bot: ${fmt(bot.t)
 // Kartenauswahl für die Testphase. Erscheint, sobald es mehr als eine Karte gibt
 if(TESTPHASE&&KARTEN.length>1){$('karten').hidden=false;$('karten').replaceChildren(...KARTEN.map(k=>{const b=document.createElement('button');b.textContent=k.name;if(k.id===mapOf(DAY)){const s=document.createElement('small');s.textContent='heute dran';b.append(s)}b.setAttribute('aria-pressed',k.id===KARTE);b.onclick=()=>{if(k.id!==KARTE)location.href='/?karte='+k.id};return b}))}
 panel('main');reset();$('start').textContent='Ausstempeln';$('start').disabled=false;gBot.g.visible=gOwn.g.visible=false;
-if(location.hostname==='localhost')window.spiel={S,K,scene,cam,rend,welt,board,inp,pref,look,tick,start,heim,startFilm,wear,wehen,DAY,KARTE,save,get p(){return p},set p(v){p=v},get mode(){return mode},get fin(){return fin},get crash(){return crash},get film(){return film},get last(){return last},get prog(){return prog},get rival(){return rival},set rival(v){rival=v},bot,setCamH:v=>{camH=v;camY=null},setTurn:v=>{turn=v}};
+if(location.hostname==='localhost')window.spiel={get ich(){return me.g},S,T,K,scene,cam,rend,welt,board,inp,pref,look,tick,start,heim,startFilm,wear,wehen,DAY,KARTE,save,get p(){return p},set p(v){p=v},get mode(){return mode},get fin(){return fin},get crash(){return crash},get film(){return film},get last(){return last},get prog(){return prog},get rival(){return rival},set rival(v){rival=v},bot,setCamH:v=>{camH=v;camY=null},setTurn:v=>{turn=v}};
 send();requestAnimationFrame(t=>{prev=t;frame(t)});

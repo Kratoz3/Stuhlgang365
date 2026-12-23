@@ -62,7 +62,7 @@ export function wandbau({acc,quad,boden,teile,rgb,shade,place}){
     const kleben=(t,b,h,[px,py,pw,ph],y)=>acc(mx,mz,'f').teil(at(t-b/2,y,.06),at(t+b/2,y,.06),at(t+b/2,y+h,.06),at(t-b/2,y+h,.06),(px+1)/1024,1-(py+ph-1)/1024,(px+pw-1)/1024,1-(py+1)/1024,weiss),stufe=(t,b,d,y,f='#cdc3b6')=>{const g=tief(t-b/2,t+b/2),q=at(t,0,d/2),h=y-g+.35;place(q.x,q.z,y-h/2,Math.atan2(nx,nz))('box',[0,0,0],[b,h,d],f,[0,0,0],'d')},wahl=L=>L[R()*L.length|0];
     if(o.eg!==false)for(let i=0;i<n;i++){const t=(i+.5)*w,p=frei(i),lad=o.laden!==undefined&&p>2.95&&w>2.9;
       if(turm){const y=hoch(t-1.4,t+1.4)+.05;if(p>2.8)kleben(t,Math.min(2.9,w-.2),2.7,AUS.lobby[0],y);continue}
-      if(i===tuer){const y=hoch(t-.7,t+.7)+.08;kleben(t,1.4,2.45,AUS.tuer[(o.farbe||0)&3],y);stufe(t,1.8,.8,y);stufe(t,2.2,1.2,y-.17,'#bdb2a5');continue}
+      if(i===tuer){const y=hoch(t-.7,t+.7)+.08;kleben(t,1.4,2.45,AUS.tuer[(o.farbe||0)&3],y);if(y-tief(t-.9,t+.9)<.5){stufe(t,1.8,.7,y);stufe(t,2.2,1,y-.17,'#bdb2a5')}else stufe(t,1.7,.36,y);continue}
       if(lad){const y=hoch(t-1.4,t+1.4)+.05;kleben(t,2.8,2.6,AUS.laden[o.laden],y);stufe(t,2.8,.14,y);for(let q=0;q<5;q++){const a=t-1.4+q*.56,A=acc(mx,mz,'d');quad(A,at(a,y+2.05,1.1),at(a+.56,y+2.05,1.1),at(a+.56,y+2.5,.08),at(a,y+2.5,.08),q&1?'#fff6e6':['#d9543f','#3f8f86','#7a5aa0'][o.laden]);quad(A,at(a,y+1.86,1.1),at(a+.56,y+1.86,1.1),at(a+.56,y+2.05,1.1),at(a,y+2.05,1.1),q&1?'#efe4d2':shade(['#d9543f','#3f8f86','#7a5aa0'][o.laden],.88))}continue}
       if(p>2.75&&w>2.6&&o.strasse&&R()<.55){const y=hoch(t-1.25,t+1.25)+.05;kleben(t,2.4,2.4,wahl(AUS.garage),y);stufe(t,2.4,.12,y)}
       else if(p>1.25&&R()<.8){const y=G[i]+.35+Math.max(0,p-2.2)*.5;kleben(t,1.05,.62,wahl(AUS.keller),y)}}

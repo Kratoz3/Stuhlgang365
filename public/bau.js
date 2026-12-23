@@ -12,9 +12,15 @@ export function bauen(K,bild0,licht){
   [licht.hemi.intensity,licht.sun.intensity]=LOOK.light||[2.1,1.7];if(LOOK.farben){licht.hemi.color.set(LOOK.farben[0]);licht.hemi.groundColor.set(LOOK.farben[1]);licht.sun.color.set(LOOK.farben[2])}if(LOOK.strahl)licht.sun.position.set(...LOOK.strahl);
 
   // Himmel: Verlauf, Sonne und was am Horizont steht
-  function dome({sky:c,sun}){const r=960,g=new T.SphereGeometry(r,24,18),q=g.attributes.position,[ca,cb,ct,cs]=c.map(rgb),col=[];for(let i=0;i<q.count;i++){const h=clamp(q.getY(i)/r,0,1),u=h<.16?ca.clone().lerp(cb,h/.16):cb.clone().lerp(ct,clamp((h-.16)/.6,0,1));col.push(u.r,u.g,u.b)}g.setAttribute('color',new T.Float32BufferAttribute(col,3));
-    const mat=o=>new T.MeshBasicMaterial({side:T.DoubleSide,fog:false,depthWrite:false,...o}),m=new T.Mesh(g,mat({vertexColors:true,side:T.BackSide}));m.renderOrder=-3;const d=new T.Mesh(new T.CircleGeometry(sun[0],28),mat({color:cs}));d.position.set(Math.sin(sun[2])*900,sun[1],Math.cos(sun[2])*900);d.lookAt(0,0,0);d.renderOrder=-2;m.add(d);
-    const A=new Acc;bild0.horizont?.((g2,p,s,c2,ro)=>A.geo(base[g2],mat4(p,s,ro),c2),rng(5));if(A.p.length){const h=A.mesh(mat({vertexColors:true}));h.renderOrder=-1;h.frustumCulled=false;m.add(h)}return m}
+  // himmel = Farbstufen von unten nach oben [Höhe 0 bis 1, Farbe], sonst drei Farben aus sky. schein = Farbe des Lichthofs um die Sonne
+  function dome({sky:c,sun,himmel,schein}){const r=960,g=new T.SphereGeometry(r,36,48),q=g.attributes.position,L=(himmel||[[0,c[0]],[.16,c[1]],[.76,c[2]]]).map(([h,f])=>[h,rgb(f)]),col=[];
+    for(let i=0;i<q.count;i++){const h=clamp(q.getY(i)/r,0,1);let k=1;while(k<L.length-1&&h>L[k][0])k++;const [a,u]=L[k-1],[b,v]=L[k],f=u.clone().lerp(v,clamp((h-a)/(b-a),0,1));col.push(f.r,f.g,f.b)}g.setAttribute('color',new T.Float32BufferAttribute(col,3));
+    const mat=o=>new T.MeshBasicMaterial({side:T.DoubleSide,fog:false,depthWrite:false,...o}),m=new T.Mesh(g,mat({vertexColors:true,side:T.BackSide}));m.renderOrder=-4;const an=(k,d,o)=>{k.position.set(Math.sin(sun[2])*d,sun[1]*d/900,Math.cos(sun[2])*d);k.lookAt(0,0,0);k.renderOrder=o;m.add(k)};
+    if(schein){const C=document.createElement('canvas');C.width=C.height=256;const z=C.getContext('2d'),v=z.createRadialGradient(128,128,0,128,128,128);for(const [p,o] of[[0,1],[.16,.75],[.36,.34],[.65,.1],[1,0]])v.addColorStop(p,schein+Math.round(o*255).toString(16).padStart(2,'0'));z.fillStyle=v;z.fillRect(0,0,256,256);const t=new T.CanvasTexture(C);t.colorSpace=T.SRGBColorSpace;an(new T.Mesh(new T.PlaneGeometry(sun[0]*11,sun[0]*11),mat({map:t,transparent:true})),910,-3)}
+    an(new T.Mesh(new T.CircleGeometry(sun[0],36),mat({color:rgb(c[3])})),900,-2);
+    // Bergkette am Horizont: von Winkel a0 bis a1, hoehe(Anteil, Winkel) über der Linie, unten u, Farbe unten und oben
+    const W=(x,y,z)=>new V(x,y,z),quad=K.quad,A=new Acc,ring=(a,d,y)=>W(Math.sin(a)*d,y,Math.cos(a)*d),kette=(a0,a1,n,d,hoehe,u,lo,hi,kappe)=>{for(let i=0;i<n;i++){const a=a0+(a1-a0)*i/n,b=a0+(a1-a0)*(i+1)/n,h=hoehe(i/n,a),k=hoehe((i+1)/n,b);quad(A,ring(a,d,u),ring(b,d,u),ring(b,d,k),ring(a,d,h),lo,hi);if(kappe){const [gr,f]=kappe,z=(q,i)=>q>gr?q-(q-gr)*(.62+.3*((i*7)%3)/2):q;if(h>gr||k>gr)quad(A,ring(a,d-2,z(h,i)),ring(b,d-2,z(k,i+1)),ring(b,d-2,k),ring(a,d-2,h),f)}}};
+    bild0.horizont?.((g2,p,s,c2,ro)=>A.geo(base[g2],mat4(p,s,ro),c2),rng(5),kette);if(A.p.length){const h=A.mesh(mat({vertexColors:true}));h.renderOrder=-1;h.frustumCulled=false;m.add(h)}return m}
 
   /* ---------- Bauen: alles landet in Kacheln ---------- */
   const KA=LOOK.kachel||64,chunks={},acc=(x,z,g)=>chunks[Math.floor(x/KA)+','+Math.floor(z/KA)+(g?typeof g==='string'?g:'g':'s')]||=g==='k'?new Schatten:typeof g==='string'&&g!=='d'?new Fassade:new Acc,W=(x,y,z)=>new V(x,y,z),quad=K.quad;
@@ -56,7 +62,7 @@ export function bauen(K,bild0,licht){
     case'hecke':f('box',[0,h/2-.1,0],[w,h+.2,d],'#4f7f4a');f('box',[0,h+.02,0],[w-.25,.14,d-.25],'#6a9c5c');return true;
     case'container':{f('box',[0,b.y1/2,0],[w,b.y1,d],pick(R,['#4a7fa5','#d9593a','#3f8f86']));for(let i=0;i<14;i++)for(const s of[-1,1])f('box',[-w/2+.6+i*.85,b.y1/2,s*(d/2+.02)],[.2,b.y1-.4,.06],'#2f4a5a')}return true;
     case'auto':DRAW.car(place(x,z,gy(x,z),b.q?Math.PI/2:0),R);return true;
-    case'deck':{f('box',[0,h/2,0],[w,h,d],'#cbb191');f('box',[0,h+.01,0],[w-.6,.05,d-.6],'#dcc59a');for(const s of[-1,1])f('box',[0,h+.45,s*(d/2-.1)],[w,.9,.18],'#3f8f86')}return true;
+    case'deck':{f('box',[0,h/2,0],[w,h,d],'#cbb191');f('box',[0,h+.01,0],[w-.6,.05,d-.6],'#dcc59a');for(const s of[-1,1])f('box',[0,h+.08,s*(d/2-.15)],[w,.16,.3],'#3f8f86')}return true;
     case'heim':case'unsichtbar':return true}return false}
   // Zuhause: eine Einfahrt mit gemauerten Pfosten, offenem Tor, Lichterkette und Briefkasten. Wer über die Schwelle rollt, ist da
   const einfahrt=()=>{const {gate:X,z:Z=0,y:Y=0}=S.HOME,f=place(X,Z,Y),stein=['#dccfb9','#d2c4ac','#e4d8c4'];
@@ -91,4 +97,4 @@ export function bauen(K,bild0,licht){
   // Verkehr und Kleinkram an ihren Platz
   const fahren=t=>S.CARS.forEach((c,i)=>{const q=c.at(t),m=cars[i];m.position.set(q.x,(c.hang?gy(q.x,q.z):q.y||0)+.05,q.z);if(c.hang){const e=2;m.rotation.order='YXZ';m.rotation.x=-Math.atan((gy(q.x+q.dx*e,q.z+q.dz*e)-gy(q.x-q.dx*e,q.z-q.dz*e))/(2*e))}m.rotation.y=Math.atan2(q.dx,q.dz)});
   const aufstellen=()=>{props.forEach((m,i)=>{const o=S.PROP[i];m.visible=true;m.position.set(o.x,o.y??gy(o.x,o.z),o.z);m.rotation.set(0,o.a,0)});cans.forEach(c=>c.visible=true)};
-  return{LOOK,sky,sight,tiles,props,cans,cars,home,bild,gy,fahren,aufstellen,plan:{bild:base2,MW,MH,SW,SH,sx,sz,GX}}}
+  return{LOOK,boden,sky,sight,tiles,props,cans,cars,home,bild,gy,fahren,aufstellen,plan:{bild:base2,MW,MH,SW,SH,sx,sz,GX}}}
