@@ -7,10 +7,9 @@ const ok=(n,v,x='')=>{if(!v)bad++;console.log(v?'  ok   ':'FEHLER ',n,x)};
 const call=async(p,{m='GET',b,c,h}={})=>{const r=await fetch(BASE+'/api'+p,{method:m,headers:{...(c?{authorization:'Bearer '+c}:{}),...(b?{'content-type':'application/json'}:{}),...h},body:b?(typeof b==='string'?b:JSON.stringify(b)):undefined});return{s:r.status,...await r.json()}};
 const heute=await call('/day'),day=heute.day,karte=wahl(process.argv[2]||'',day),plan=await import(`../public/karten/${karte}.js`),{PRUEFEN}=await import(`./karten/${karte}.mjs`);S.use(plan);
 console.log('Karte',karte,'am',day);
-// Testfahrer: fährt eine Bot-Route mit etwas Zittern
-export function drive(route,every,noise=0,seed=1,bis=119){const R=S.rng(seed),p=S.newRun(),mem={i:0};let u=[0,false,false,false],n=0;while(!p.end&&p.t<bis){if(p.n%2===0){const q=n++%every===0;if(q)u=S.pilot(p,route,mem);p.c=S.code(u[0]+(R()-.5)*noise,u[1],u[2],q&&u[3]);p.log.push(p.c)}S.drive(p,p.c)}return{log:S.enc(p.log),t:p.t,end:p.end,ways:p.ways.size,codes:p.log,boss:[...p.gone].filter(i=>plan.PROP[i].k==='boss').length}}
-const good=[];for(let i=1;good.length<4&&i<60;i++){const r=drive(PRUEFEN.bots[i%PRUEFEN.bots.length],7+i%4,.12,i);if(r.end==='done')good.push(r)}
-good.sort((a,b)=>b.t-a.t);const halb=drive(PRUEFEN.bots[1],8,.2,77,20);
+// Testfahrten: aus der Routensuche des Bots, mit anderen Startwerten als dessen eigene Fahrten
+const {suche}=await import('./bot.mjs'),good=[];for(let i=0;good.length<4&&i<30;i++){const r=suche({bahn:PRUEFEN.bahnen?.[i%4]??[0,66,-66,132][i%4],seed:50+i,tempo:44+i%3*4});if(r&&good.every(g=>Math.abs(g.t-r.t)>.25))good.push({...r,codes:S.dec(r.log)})}
+good.sort((a,b)=>b.t-a.t);const halb={log:S.enc(good[3].codes.slice(0,60*15))};
 const Q='karte='+karte,ein=(log,x={})=>({day,karte,log,...x});
 const player=name=>call('/player',{m:'POST',b:{name,look:[0,12,0,0,0,0,0,7,7,5]}});
 const a=await player('Anna'),b=await player('Bernd');ok('neuer Spieler bekommt Code',/^(\w{4}-){3}\w{4}$/.test(a.code));

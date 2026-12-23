@@ -15,7 +15,7 @@ export const ramp=(x0,x1,z0,z1,a,b,d='x',k='rampe')=>({x0,x1,z0,z1,a,b,d,k});
 export const rampY=(r,x,z)=>r.a+(r.b-r.a)*(r.d==='x'?clamp((x-r.x0)/(r.x1-r.x0),0,1):clamp((z-r.z0)/(r.z1-r.z0),0,1));
 export const pick=(R,L)=>L[R()*L.length|0];
 // Kleinkram, der einfach wegfliegt. Masse bremst
-export const MASS={stand:.14,basket:.06,pallet:.2,cone:.03,bin:.08,cart2:.12,pyramid:.12,plant:.06,table:.12,scooter:.07,cement:.16,barrow:.12,customer:.1,dixi:.22,box:.1,trolley:.12,sofa:.18,zwerg:.05,koffer:.04,schild:.05,skier:.1,schneemann:.07,boss:.12,schlitten:.05,waesche:.04,lampe:.07,antenne:.04,taube:.02};
+export const MASS={stand:.14,basket:.06,pallet:.2,cone:.03,bin:.08,cart2:.12,pyramid:.12,plant:.06,table:.12,scooter:.07,cement:.16,barrow:.12,customer:.1,dixi:.22,box:.1,trolley:.12,sofa:.18,zwerg:.05,koffer:.04,schild:.05,skier:.1,schneemann:.07,boss:.12,schlitten:.05,waesche:.04,lampe:.07,antenne:.04,taube:.02,dreieck:.02,stuhl:.04,grill:.08,kuh:.2,pfosten:.02,bake:.04,schranke:.03,dose:.02};
 export const prop=(k,x,z,a=0,y)=>({k,x,z,r:['stand','pallet','table'].includes(k)?.85:.55,m:MASS[k],a,...(y===undefined?{}:{y})});
 // Rand als Rechteck mit runden Ecken
 export const frame=(x0,x1,z0,z1,r)=>(x,z)=>{const mx=(x0+x1)/2,mz=(z0+z1)/2,ax=(x1-x0)/2-r,az=(z1-z0)/2-r,dx=x-mx,dz=z-mz,qx=Math.abs(dx)-ax,qz=Math.abs(dz)-az;if(qx<=0&&qz<=0)return null;
@@ -53,6 +53,8 @@ function bounce(p,nx,nz,pen,what,ux=0,uz=0){p.x+=nx*pen;p.z+=nz*pen;const vn=(p.
   p.vx-=nx*vn*1.3;p.vz-=nz*vn*1.3;if(hit>3)p.ev.push('bump:'+Math.min(1,hit/PHYS.hard).toFixed(2));
   // an der Wand entlang drehen, damit man nicht hängen bleibt
   const fx=sin(p.h),fz=cos(p.h),fn=fx*nx+fz*nz;if(fn<0)p.h+=(fz*nx-fx*nz>0?1:-1)*Math.min(.02,-fn*.024)}
+// Decken: Wer von unten gegen eine Brücke springt, stößt sich nur den Kopf
+function kopf(p,b){if(!PHYS.decke||!(b.y0>0)||p.y>=b.y0||p.y+1.5<=b.y0||p.x<=b.x0||p.x>=b.x1||p.z<=b.z0||p.z>=b.z1||b.y0-floor(p.x,p.z,p.y)<2)return false;p.y=b.y0-1.5;p.vy=Math.min(0,p.vy);return true}
 export function step(p,steer,fire,brake,trick){
   p.t+=DT;p.n++;
   if(p.down>0){p.down-=DT;p.fire=false;p.pr=Math.min(100,p.pr+25*DT);if(p.down<=0){const s=p.safe[0]||START;Object.assign(p,{x:s.x,z:s.z,y:s.y,h:s.h,w:0,vx:0,vz:0,vy:0,air:false,down:0,tr:null,combo:[],safe:[s]});p.ev.push('up')}record(p);return}
@@ -82,8 +84,8 @@ export function step(p,steer,fire,brake,trick){
     if(PHYS.kante&&p.vy>-10&&p.y>y1-(p.air?PHYS.kante:.75)&&p.vx*dx+p.vz*dz<=0){if(p.y<y1-.5)p.ev.push('kante');p.y=y1+.02;p.vy=Math.max(p.vy,1.5);p.air=true;p.vx*=.95;p.vz*=.95;return}
     if(d2>1e-9){const d=Math.sqrt(d2);bounce(p,dx/d,dz/d,R0-d,b)}
     else{const e=[p.x-b.x0,b.x1-p.x,p.z-b.z0,b.z1-p.z],m=Math.min(...e),i=e.indexOf(m);bounce(p,i===0?-1:i===1?1:0,i===2?-1:i===3?1:0,m+R0,b)}};
-  for(const b of N.s){if(p.x<b.x0-1||p.x>b.x1+1||p.z<b.z0-1||p.z>b.z1+1)continue;side(b,b.y1);if(p.down>0)return;if(b.y0>0&&p.y<b.y0&&p.y+1.5>b.y0&&p.x>b.x0&&p.x<b.x1&&p.z>b.z0&&p.z<b.z1){p.y=b.y0-1.5;p.vy=Math.min(0,p.vy)}}
-  for(const r of N.r){if(p.x<r.x0-1||p.x>r.x1+1||p.z<r.z0-1||p.z>r.z1+1)continue;side(r,surf(r,clamp(p.x,r.x0,r.x1),clamp(p.z,r.z0,r.z1)));if(p.down>0)return}
+  for(const b of N.s){if(p.x<b.x0-1||p.x>b.x1+1||p.z<b.z0-1||p.z>b.z1+1||kopf(p,b))continue;side(b,b.y1);if(p.down>0)return;if(b.y0>0&&p.y<b.y0&&p.y+1.5>b.y0&&p.x>b.x0&&p.x<b.x1&&p.z>b.z0&&p.z<b.z1){p.y=b.y0-1.5;p.vy=Math.min(0,p.vy)}}
+  for(const r of N.r){if(p.x<r.x0-1||p.x>r.x1+1||p.z<r.z0-1||p.z>r.z1+1||kopf(p,r))continue;side(r,surf(r,clamp(p.x,r.x0,r.x1),clamp(p.z,r.z0,r.z1)));if(p.down>0)return}
   for(const c of N.o){const dx=p.x-c.x,dz=p.z-c.z,r=c.r+R0,d2=dx*dx+dz*dz;if(d2<r*r&&p.y<c.h+(c.y??ground(c.x,c.z))-.4&&(c.y===undefined||p.y+1.5>c.y)){const d=Math.sqrt(d2)||1;bounce(p,dx/d,dz/d,r-d,c);if(p.down>0)return}}
   for(const c of CARS){if(p.x<c.x0||p.x>c.x1||p.z<c.z0||p.z>c.z1)continue;const k=c.at(p.t);if(Math.abs(p.x-k.x)>c.reach||Math.abs(p.z-k.z)>c.reach)continue;const ky=c.hang?ground(k.x,k.z):k.y||0;if(p.y>ky+c.h-.3||p.y+1.5<ky)continue;for(const o of c.c){const dx=p.x-k.x-k.dx*o,dz=p.z-k.z-k.dz*o,r=c.r+R0,d2=dx*dx+dz*dz;if(d2<r*r){const d=Math.sqrt(d2)||1;bounce(p,dx/d,dz/d,r-d,c,k.vx,k.vz);if(p.down>0)return;break}}}
   /* Stadtrand */

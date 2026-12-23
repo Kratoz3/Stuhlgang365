@@ -9,7 +9,7 @@ const pick=(R,L)=>L[R()*L.length|0],shade=(c,k)=>'#'+[1,3,5].map(i=>Math.round(c
 export function bauen(K,bild0,licht){
   const {T,scene,part,base,mat4,solid,glow,rgb,Acc,text}=K,V=T.Vector3,R=rng(2412),LOOK=bild0.LOOK,low=LOOK.low??0;
   const sky=dome(LOOK);scene.add(sky);const [near,far]=LOOK.range||[150,640],sight=far+30;{const c=rgb(LOOK.sky[0]).clone().lerp(rgb('#ffffff'),.18);if(LOOK.fog)c.set(LOOK.fog);scene.fog.color.copy(c);scene.fog.near=near;scene.fog.far=far}
-  [licht.hemi.intensity,licht.sun.intensity]=LOOK.light||[2.1,1.7];if(LOOK.farben){licht.hemi.color.set(LOOK.farben[0]);licht.hemi.groundColor.set(LOOK.farben[1]);licht.sun.color.set(LOOK.farben[2])}
+  [licht.hemi.intensity,licht.sun.intensity]=LOOK.light||[2.1,1.7];if(LOOK.farben){licht.hemi.color.set(LOOK.farben[0]);licht.hemi.groundColor.set(LOOK.farben[1]);licht.sun.color.set(LOOK.farben[2])}if(LOOK.strahl)licht.sun.position.set(...LOOK.strahl);
 
   // Himmel: Verlauf, Sonne und was am Horizont steht
   function dome({sky:c,sun}){const r=960,g=new T.SphereGeometry(r,24,18),q=g.attributes.position,[ca,cb,ct,cs]=c.map(rgb),col=[];for(let i=0;i<q.count;i++){const h=clamp(q.getY(i)/r,0,1),u=h<.16?ca.clone().lerp(cb,h/.16):cb.clone().lerp(ct,clamp((h-.16)/.6,0,1));col.push(u.r,u.g,u.b)}g.setAttribute('color',new T.Float32BufferAttribute(col,3));
