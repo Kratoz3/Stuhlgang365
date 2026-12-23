@@ -3,6 +3,7 @@ import * as S from './sim.js';
 import {clamp,lerp,ease,rng} from './sim.js';
 import {zuhause} from './zuhause.js';
 import {DRAW,GOODS,human} from './bauteile.js';
+import {Fassade,Schatten,DUNKEL,glas,wandbau} from './fassaden.js';
 const TAU=6.283185307179586,FLAT=[0,0,Math.PI/2],LAY=[Math.PI/2,0,0];
 const pick=(R,L)=>L[R()*L.length|0],shade=(c,k)=>'#'+[1,3,5].map(i=>Math.round(clamp(parseInt(c.slice(i,i+2),16)*k,0,255)).toString(16).padStart(2,'0')).join('');
 export function bauen(K,bild0,licht){
@@ -16,18 +17,19 @@ export function bauen(K,bild0,licht){
     const A=new Acc;bild0.horizont?.((g2,p,s,c2,ro)=>A.geo(base[g2],mat4(p,s,ro),c2),rng(5));if(A.p.length){const h=A.mesh(mat({vertexColors:true}));h.renderOrder=-1;h.frustumCulled=false;m.add(h)}return m}
 
   /* ---------- Bauen: alles landet in Kacheln ---------- */
-  // Fassaden bekommen eine gezeichnete Fensterfläche statt einzelner Fenster: ein Haus braucht so nur eine Handvoll Dreiecke
-  class Fassade{constructor(){this.p=[];this.n=[];this.c=[];this.u=[]}
-    wand(a,b,c,d,u,v,col){const n=new V().subVectors(b,a).cross(new V().subVectors(d,a)).normalize(),k=rgb(col);for(const [q,s,t] of[[a,0,0],[b,u,0],[c,u,v],[a,0,0],[c,u,v],[d,0,v]]){this.p.push(q.x,q.y,q.z);this.n.push(n.x,n.y,n.z);this.c.push(k.r,k.g,k.b);this.u.push(s,-v+t)}}
-    mesh(m){const g=new T.BufferGeometry();for(const [k,q,n] of[['position',this.p,3],['normal',this.n,3],['color',this.c,3],['uv',this.u,2]])g.setAttribute(k,new T.Float32BufferAttribute(q,n));return new T.Mesh(g,m)}}
-  const GLAS={},glas=k=>GLAS[k]||=(()=>{const c=document.createElement('canvas');c.width=c.height=256;bild0.fenster(k,c.getContext('2d'),rng(k.charCodeAt(0)));const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return new T.MeshLambertMaterial({map:t,vertexColors:true,side:T.DoubleSide})})();
-  const KA=LOOK.kachel||64,chunks={},acc=(x,z,g)=>chunks[Math.floor(x/KA)+','+Math.floor(z/KA)+(g?typeof g==='string'?g:'g':'s')]||=typeof g==='string'&&g!=='d'?new Fassade:new Acc,W=(x,y,z)=>new V(x,y,z),quad=K.quad;
+  const KA=LOOK.kachel||64,chunks={},acc=(x,z,g)=>chunks[Math.floor(x/KA)+','+Math.floor(z/KA)+(g?typeof g==='string'?g:'g':'s')]||=g==='k'?new Schatten:typeof g==='string'&&g!=='d'?new Fassade:new Acc,W=(x,y,z)=>new V(x,y,z),quad=K.quad;
   const gy=S.ground,place=(x,z,y=gy(x,z),yaw=0)=>{const F=new T.Matrix4().makeRotationY(yaw).setPosition(x,y,z);return(g,p,s,c,r,gl)=>acc(x,z,gl).geo(base[g],F.clone().multiply(mat4(p,s,r)),c)};
   const flat=(x0,x1,z0,z1,y,c,g)=>quad(acc((x0+x1)/2,(z0+z1)/2,g),W(x0,y,z0),W(x0,y,z1),W(x1,y,z1),W(x1,y,z0),c);
   const board=(str,x,y,z,w,h,bg,fg,yaw)=>{const m=text(str,w,h,bg,fg);m.position.set(x,y,z);m.rotation.y=yaw;scene.add(m);return m}; // yaw -90°: lesbar für alle, die nach Osten fahren
   const EAST=-Math.PI/2,WEST=Math.PI/2;
   // Gelände: Gitter aus xs und zs. Felder mit Feinheit n werden n-mal unterteilt, am Rand zu gröberen Nachbarn passt sich die Kante an
-  function gelaende(xs,zs,fein,ton,weg=()=>false){const nx=xs.length-1,nz=zs.length-1,N=new Uint8Array(nx*nz),at2=(i,j)=>i<0||j<0||i>=nx||j>=nz?99:N[j*nx+i];
+  // boden() ist die Höhe des gezeichneten Geländes. Es besteht aus Dreiecken und weicht deshalb etwas vom gerechneten Boden ab. Linien und Schatten liegen damit immer sauber auf
+  let gitter=null;const zelle=(L,v)=>{let a=0,b=L.length-1;while(b-a>1){const m=(a+b)>>1;if(L[m]<=v)a=m;else b=m}return a};
+  const boden=(x,z)=>{if(!gitter)return gy(x,z);const {xs,zs}=gitter,i=zelle(xs,x),j=zelle(zs,z),x0=xs[i],x1=xs[i+1],z0=zs[j],z1=zs[j+1],u=(x-x0)/(x1-x0),w=(z-z0)/(z1-z0),a=gy(x0,z0),c=gy(x1,z1);if(w>=u){const b=gy(x0,z1);return a+w*(b-a)+u*(c-b)}const d=gy(x1,z0);return a+u*(d-a)+w*(c-d)};
+  // Zerlegt eine Strecke an den Gitterlinien, liefert Abstände vom Anfang
+  const teile=(ax,az,bx,bz,l)=>{const o=[0],q=Math.abs(bx-ax)>Math.abs(bz-az),a=q?ax:az,b=q?bx:bz;if(gitter)for(const v of q?gitter.xs:gitter.zs){const t=(v-a)/(b-a);if(t*l>.4&&t*l<l-.4)o.push(t*l)}o.push(l);return o.sort((m,n)=>m-n)};
+  const wand=wandbau({acc,quad,boden,teile,rgb,shade,place});
+  function gelaende(xs,zs,fein,ton,weg=()=>false){gitter={xs,zs};const nx=xs.length-1,nz=zs.length-1,N=new Uint8Array(nx*nz),at2=(i,j)=>i<0||j<0||i>=nx||j>=nz?99:N[j*nx+i];
     for(let j=0;j<nz;j++)for(let i=0;i<nx;i++)N[j*nx+i]=weg(xs[i],xs[i+1],zs[j],zs[j+1])?0:fein(xs[i],xs[i+1],zs[j],zs[j+1]);
     for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const n=N[j*nx+i];if(!n)continue;const x0=xs[i],x1=xs[i+1],z0=zs[j],z1=zs[j+1],[l,r,o,u]=[at2(i-1,j),at2(i+1,j),at2(i,j-1),at2(i,j+1)];
       const H=(a,b)=>{const x=lerp(x0,x1,a),z=lerp(z0,z1,b),kante=(m,t,f)=>{const q=Math.min(m-1,Math.floor(t*m+1e-6));return lerp(f(q/m),f((q+1)/m),t*m-q)};let y;
@@ -56,12 +58,24 @@ export function bauen(K,bild0,licht){
     case'auto':DRAW.car(place(x,z,gy(x,z),b.q?Math.PI/2:0),R);return true;
     case'deck':{f('box',[0,h/2,0],[w,h,d],'#cbb191');f('box',[0,h+.01,0],[w-.6,.05,d-.6],'#dcc59a');for(const s of[-1,1])f('box',[0,h+.45,s*(d/2-.1)],[w,.9,.18],'#3f8f86')}return true;
     case'heim':case'unsichtbar':return true}return false}
-  const tor=()=>{ const f=place(S.HOME.gate,0,0);for(const d of[-1,1])f('box',[0,3.2,d*9.4],[.8,6.4,.8],'#e02b20');f('box',[0,6,0],[.5,1.9,20],'#e02b20');board('FEIERABEND',S.HOME.gate-.3,6,0,12,1.7,'#e02b20','#fff6e6',EAST);for(let i=0;i<18;i++)for(let j=0;j<2;j++)flat(S.HOME.gate+j,S.HOME.gate+j+1,-8.55+i*.95,-7.6+i*.95,.06,(i+j)&1?'#fff6e6':'#2a1c2b')};
+  // Zuhause: eine Einfahrt mit gemauerten Pfosten, offenem Tor, Lichterkette und Briefkasten. Wer über die Schwelle rollt, ist da
+  const einfahrt=()=>{const {gate:X,z:Z=0,y:Y=0}=S.HOME,f=place(X,Z,Y),stein=['#dccfb9','#d2c4ac','#e4d8c4'];
+    for(let i=0;i<8;i++){const a=X-5+i*2,h=u=>lerp(9.2,1.75,clamp((u-X-1)/8,0,1)),n=6;for(let k=0;k<n;k++){const p=(x,q)=>W(x,Y+.05,Z+h(x)*(q/n*2-1));quad(acc(a,Z),p(a,k),p(a,k+1),p(a+2,k+1),p(a+2,k),stein[(i*2+k*5)%3])}}
+    for(let k=0;k<23;k++)f('box',[0,.03,(k-11)*.8],[.62,.12,.72],k&1?'#9a8f88':'#a89d95');
+    for(const d of[-1,1]){f('box',[0,1.35,d*9.4],[1.25,2.9,1.25],'#b5644a');for(const y of[.5,1.1,1.7,2.3])f('box',[0,y,d*9.4],[1.28,.06,1.28],'#d9a58c');f('box',[0,2.9,d*9.4],[1.6,.24,1.6],'#f3e8d6');f('box',[0,3.3,d*9.4],[.46,.62,.46],'#ffe2a0',[0,0,0],1);for(const a of[-1,1])for(const b of[-1,1])f('box',[a*.24,3.3,d*9.4+b*.24],[.07,.68,.07],'#2a2433');f('cone',[0,3.82,d*9.4],[.86,.44,.86],'#2a2433');
+      f('box',[2.9,.5,d*9.8],[4.8,1.2,.5],'#b5644a');f('box',[2.9,1.14,d*9.8],[4.9,.14,.7],'#f3e8d6');for(let i=0;i<3;i++)f('ball',[1.4+i*1.6,1.45,d*9.8],[1,.7,.8],['#5d8a5a','#6a9c5c','#4f7f52'][i]);
+      for(let i=0;i<7;i++)f('box',[1+i*.55,.95,d*(8.75-i*.03)],[.14,1.5+(i%2)*.14,.1],'#fffaf0');for(const y of[.6,1.3])f('box',[2.65,y,d*8.7],[3.7,.12,.08],'#fffaf0');
+      f('cyl',[.1,4.3,d*9.4],[.1,2.2,.1],'#2a2433');for(let i=0;i<3;i++){const q=3+i*2.6,g=place(X+q,Z+d*(lerp(9.2,1.75,clamp((q-1)/8,0,1))+.5),Y);g('cyl',[0,.3,0],[.09,.6,.09],'#2a2433');g('ball',[0,.68,0],[.3,.3,.3],'#ffe2a0',[0,0,0],1)}}
+    // Lichterkette zwischen den Pfosten
+    const c=q=>4.35+1.05*q*q;for(let i=0;i<22;i++){const a=(i-11)/11,b=(i-10)/11,q=(a+b)/2;f('box',[.1,c(q),q*9.4],[.04,.04,Math.hypot(.855,c(b)-c(a))],'#3a3040',[-Math.atan2(c(b)-c(a),.855),0,0]);if(i&1)f('ball',[.1,c(q)-.2,q*9.4],[.3,.34,.3],i%4===1?'#ffe2a0':'#ffd27a',[0,0,0],1)}
+    // Briefkasten und Namensschild
+    f('box',[-1.3,.6,-8.2],[.14,1.2,.14],'#7a4b32');f('box',[-1.3,1.36,-8.2],[.9,.42,.46],'#3f8f86');f('cyl',[-1.3,1.57,-8.2],[.46,.9,.46],'#3f8f86',[0,0,Math.PI/2]);f('box',[-1.1,1.75,-7.93],[.06,.5,.04],'#e02b20');f('box',[-1,1.95,-7.93],[.26,.16,.04],'#e02b20');
+    board('Zuhause',X-.68,Y+1.9,Z+9.4,1.12,.42,'#fff6e6','#2a1c2b',EAST);board('365',X-1.76,Y+1.42,Z-8.2,.4,.26,'#3f8f86','#fff6e6',EAST)};
   const post=(x,z,L)=>{const f=place(x,z),y=gy(x,z);f('cyl',[0,2.2,0],[.2,4.4,.2],'#5b3a26');L.forEach(([t,c],i)=>{board(t,x-.16,y+4.1-i*.72,z,4.4,.62,c||'#f3c23c',c?'#fff6e6':'#2a1c2b',EAST);f('box',[0,4.1-i*.72,0],[.12,.62,4.4],'#c08d1c')})};
-  const B={S,K,T,V,mat4,base,R,W,acc,place,flat,board,quad,gy,shade,pick,house,PAL,DRAW,GOODS,human,EAST,WEST,FLAT,LAY,post,ramps,rund,kasten,tor,gelaende,stueck,rgb,scene,rng,lerp,clamp};
+  const B={S,K,T,boden,teile,wand,V,mat4,base,R,W,acc,place,flat,board,quad,gy,shade,pick,house,PAL,DRAW,GOODS,human,EAST,WEST,FLAT,LAY,post,ramps,rund,kasten,einfahrt,gelaende,stueck,rgb,scene,rng,lerp,clamp};
   const bild=bild0.bild(B);
   for(const q of S.PAD){if(q.hoch)continue;const n=q.r?3:Math.floor((q.x1-q.x0)/2.6),cxx=q.r?q.x:(q.x0+q.x1)/2,czz=q.r?q.z:(q.z0+q.z1)/2,wd=q.r?3.2:(q.z1-q.z0)/2-.4;for(let i=0;i<n;i++){const t=(i-(n-1)/2)*2.6,P=(a,b)=>{const x=cxx+q.dx*(t+a)-q.dz*b,z=czz+q.dz*(t+a)+q.dx*b;return W(x,LOOK.hang?S.floor(x,z,(q.y??gy(cxx,czz))+2)+.09:S.floor(x,z,LOOK.padY??12)+.1,z)};for(const m of[-1,1])quad(acc(cxx,czz,1),P(1,0),P(.1,0),P(-1.4,m*wd),P(-.5,m*wd),LOOK.pad||'#ffb02e')}}
-  const tiles=[];for(const k in chunks){const e=k.at(-1),m=chunks[k].mesh(e==='g'?glow:e==='s'||e==='d'?solid:glas(e)),[a,b]=k.split(',').map(parseFloat);m.userData.at=[(a+.5)*KA,(b+.5)*KA];m.userData.weit=e==='d'?250:sight; // Kleinteile (d) sieht man nur aus der Nähe
+  const tiles=[];for(const k in chunks){const e=k.at(-1),m=chunks[k].mesh(e==='g'?glow:e==='s'||e==='d'?solid:e==='k'?DUNKEL:glas(e,rng)),[a,b]=k.split(',').map(parseFloat);m.userData.at=[(a+.5)*KA,(b+.5)*KA];m.userData.weit=e==='d'||e==='k'?250:sight; // Kleinteile (d) sieht man nur aus der Nähe
     tiles.push(m);scene.add(m)}
 
   /* ---------- Bewegliches ---------- */

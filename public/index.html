@@ -41,32 +41,30 @@ button.go:active{transform:translateY(4px);box-shadow:0 1px 0 var(--deep)}
 #karte{position:absolute;left:10px;top:10px;width:min(168px,calc(100vw - 176px))}
 #smap{position:static;display:block;width:100%;height:auto;border-radius:12px;background:rgba(42,28,43,.4)}
 #ziel{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:5px;font:800 24px/1 "Barlow Condensed","Arial Narrow",sans-serif}#ziel svg{width:34px;height:34px;filter:drop-shadow(0 2px 0 rgba(42,28,43,.6))}
-#ort{position:absolute;top:27%;left:16px;right:16px;text-align:center;font-size:38px;line-height:1.05;font-weight:800;opacity:0;transition:opacity .3s}#ort.on{opacity:1}#ort small{display:block;font-size:22px;color:#ffe08a;margin-top:4px}
-#stop{position:absolute;left:41px;bottom:254px;width:76px;height:76px;padding:0;border-radius:50%;pointer-events:auto;touch-action:none;font-size:19px;background:var(--paper);box-shadow:inset 0 -7px 0 #d9c6a5;opacity:.75}#stop.on{background:#ffc93c;box-shadow:inset 0 4px 0 #c08d1c;opacity:1}
+/* Hinweise stehen klein am Rand, damit die Sicht nach vorn frei bleibt */
+#ort{width:max-content;max-width:calc(100vw - 160px);margin-top:9px;font-size:19px;line-height:1.1;font-weight:800;opacity:0;transition:opacity .3s}#ort.on{opacity:1}#ort small{display:block;font-size:15px;color:#ffe08a;margin-top:2px}
 #fire{position:absolute;left:20px;bottom:26px;width:118px;height:118px;padding:0;border-radius:50%;pointer-events:auto;touch-action:none;color:#fff;font-size:21px;line-height:1;text-shadow:none;background:conic-gradient(#fff calc(var(--p,100)*1%),rgba(42,28,43,.5) 0);box-shadow:none}
 #fire span{position:absolute;inset:9px;border-radius:50%;background:var(--red);display:grid;place-items:center;box-shadow:inset 0 -9px 0 var(--deep)}
 #fire.on span{background:#ff5a3c;box-shadow:inset 0 5px 0 var(--deep)}
 #fire.empty span{background:#6f6272;box-shadow:inset 0 -9px 0 #493f4c}
 #trick{position:absolute;left:37px;bottom:158px;width:84px;height:84px;padding:0;border-radius:50%;pointer-events:auto;touch-action:none;font-size:21px;background:var(--paper);box-shadow:inset 0 -7px 0 #d9c6a5;opacity:.92}
 #trick.on{opacity:1;background:#ffc93c;box-shadow:inset 0 -7px 0 #c08d1c}
-#tricktext{position:absolute;top:41%;left:16px;right:16px;text-align:center;font-size:56px;line-height:1;font-weight:800;color:#ffe08a;opacity:0;transform:scale(.7);transition:opacity .15s,transform .15s}
+#tricktext{position:absolute;top:170px;right:16px;max-width:46vw;text-align:right;font-size:26px;line-height:1.05;transform-origin:100% 0;font-weight:800;color:#ffe08a;opacity:0;transform:scale(.7);transition:opacity .15s,transform .15s}
 #tricktext.on{opacity:1;transform:none}#tricktext.bad{color:#ffd0c4}
 #sound{position:fixed;top:6px;right:12px;width:48px;height:44px;min-height:44px;padding:0;background:none;color:#fff;z-index:5;display:grid;place-items:center}
 #sound svg{width:28px;height:28px;filter:drop-shadow(0 2px 0 rgba(42,28,43,.5))}
 #oben{position:fixed;top:6px;right:60px;z-index:5;display:flex}#oben[hidden]{display:none}#oben button{width:48px;height:44px;min-height:44px;padding:0;background:none;box-shadow:none;color:#fff;display:grid;place-items:center;touch-action:none}#oben svg{width:28px;height:28px;filter:drop-shadow(0 2px 0 rgba(42,28,43,.5))}#oben button:active{transform:scale(.88)}
-@media(max-height:600px){#stop{left:150px;bottom:30px}#karte{width:126px}}
+@media(max-height:600px){#karte{width:126px}#ort{position:absolute;left:138px;top:4px;margin:0;max-width:44vw}}
 #sound.off .waves{display:none}#sound:not(.off) .cross{display:none}
 </style>
 <div id="hud" hidden>
-  <div id="karte"><canvas id="smap"></canvas><div id="ziel"><svg viewBox="-12 -12 24 24"><path d="M0-10 8 8 0 4-8 8Z" fill="#e02b20" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg><span></span></div></div>
+  <div id="karte"><canvas id="smap"></canvas><div id="ziel"><svg viewBox="-12 -12 24 24"><path d="M0-10 8 8 0 4-8 8Z" fill="#e02b20" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg><span></span></div><div id="ort" class="num"></div></div>
   <div id="clock" class="num">0,00</div>
   <div id="split" class="num"></div>
-  <div id="ort" class="num"></div>
   <div id="kmh" class="num"><b id="kmhv">0</b><small>km/h</small></div>
   <div id="tricktext" class="num"></div>
   <div id="stick" aria-hidden="true"><i></i></div>
   <div id="pad" aria-hidden="true" hidden><i></i><i></i></div>
-  <button id="stop" aria-label="Bremsen und rückwärts">Bremse</button>
   <button id="trick" aria-label="Springen, in der Luft Trick">Sprung</button>
   <button id="fire" aria-label="Feuerlöscher zünden"><span>Zünden</span></button>
 </div>
@@ -84,7 +82,7 @@ button.go:active{transform:translateY(4px);box-shadow:0 1px 0 var(--deep)}
 #how .go{display:block;margin:12px auto 0;font-size:26px;min-height:54px;padding:6px 34px}
 #howr{position:absolute;right:16px;bottom:172px;width:calc(58% - 24px);font-size:16px}
 #how b{display:block;font:800 25px/1.1 "Barlow Condensed","Arial Narrow",sans-serif;color:#ffe08a}#how b+span{display:block;margin-bottom:12px}
-#hud{z-index:2}#hud.how>:not(#stick,#pad,#trick,#fire,#stop){display:none}#hud.how{pointer-events:none}#hud.how button{pointer-events:none;opacity:1}#hud.how #stick{opacity:1}
+#hud{z-index:2}#hud.how>:not(#stick,#pad,#trick,#fire){display:none}#hud.how{pointer-events:none}#hud.how button{pointer-events:none;opacity:1}#hud.how #stick{opacity:1}
 #stick{position:absolute;right:44px;bottom:44px;width:112px;height:112px;border-radius:50%;border:4px solid rgba(255,255,255,.85);background:rgba(42,28,43,.28);opacity:.55}
 #pad{position:absolute;right:14px;bottom:26px;width:min(208px,calc(60% - 24px));height:112px;display:flex;gap:8px;opacity:.72}
 #pad i{flex:1;border-radius:16px;background:var(--paper);box-shadow:inset 0 -8px 0 #d9c6a5;display:grid;place-items:center}

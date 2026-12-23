@@ -11,6 +11,7 @@ Bürostuhl-Rennen auf großen offenen Karten. Jeden Tag eine Karte, dazu Bestenl
 - `tools/karten/<id>.mjs`: Bauplan dazu. `npm run karte <id>` baut die Daten neu, sucht die Bot-Fahrten und macht 150 Testfahrten
 - `src/karten.js`: dieselben Karten für den Server
 - `public/bau.js`: Baukasten, der aus Plan und Bild die sichtbare Welt macht, `public/bauteile.js`: Kleinteile (Kisten, Menschen, Möbel)
+- `public/fassaden.js`: Hausfassaden, die sich dem Hang anpassen (Fenster enden über dem Boden, darunter Türen, Läden, Garagen)
 - `public/fahrer.js`: Fahrer, Stühle, Kostüme, `public/puppe.js`: Ragdoll, `public/zuhause.js`: das Couch-Finale, `public/ton.js`: Ton
 - `public/items.js`: Kostüme und wodurch man sie freischaltet
 - `public/impressum.html`, `public/datenschutz.html`: Pflichtseiten, das Kontaktformular steht im Impressum (`public/kontakt.js`)
