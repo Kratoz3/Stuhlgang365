@@ -4,4 +4,7 @@ export const LADEN = {
   stau: () => import('../public/karten/stau.js'),
   geschrumpft: () => import('../public/karten/geschrumpft.js'),
   weihnacht: () => import('../public/karten/weihnacht.js'),
+  mond: () => import('../public/karten/mond.js'),
+  schiff: () => import('../public/karten/schiff.js'),
+  kueste: () => import('../public/karten/kueste.js'),
 };

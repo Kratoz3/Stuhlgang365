@@ -8,7 +8,7 @@ Bürostuhl-Rennen auf großen offenen Karten. Jeden Tag eine Karte, dazu Bestenl
 - `public/sim.js`: Fahrphysik. **Spiel und Server benutzen dieselbe Datei.**
 - `public/karten.js`: Liste der Karten und welche wann dran ist. `TESTPHASE = true` erlaubt jeden Tag jede Karte (Auswahl im Menü, ab zwei Karten), jede mit eigener Bestenliste. Auf `false` zählt nur noch die Karte des Tages
 - `public/karten/<id>.js`: Plan einer Karte (Gelände, Fahrgefühl, Beläge, Orte, Verkehr), `<id>-daten.js`: fertig gebaute Häuser, Rampen, Kleinkram und die Fahrten vom Bot, `<id>-bild.js`: wie sie aussieht
-- `tools/karten/<id>.mjs`: Bauplan dazu. `npm run karte <id>` baut die Daten neu, sucht die Bot-Fahrten und macht 150 Testfahrten
+- `tools/karten/<id>.mjs`: Bauplan dazu. `npm run karte <id>` baut die Daten neu, sucht die Bot-Fahrten und macht 150 Testfahrten (dauert 10 bis 20 Minuten, `NUR_BAUEN=1` davor baut nur, `SPIEL=5` erlaubt den Bots 5 Sekunden Abstand zur schnellsten Fahrt)
 - `src/karten.js`: dieselben Karten für den Server
 - `public/bau.js`: Baukasten, der aus Plan und Bild die sichtbare Welt macht, `public/bauteile.js`: Kleinteile (Kisten, Menschen, Möbel)
 - `public/fassaden.js`: Hausfassaden, die sich dem Hang anpassen (Fenster enden über dem Boden, darunter Türen, Läden, Garagen)
@@ -73,7 +73,17 @@ Jeder Lauf kommt als Protokoll der Lenkbewegungen an und wird nachgefahren. Es z
 
 Eine Karte kann `CPS` angeben: Punkte, die man der Reihe nach durchfahren muss, bevor zu Hause die Tür aufgeht. An jedem wird der Fahrer fotografiert, am Fahrer selbst hängt nichts. Je Punkt: `x, z, r` (Umkreis, Höhe egal), `kurz` (Liste oben im Bild und Bildunterschrift), `name` und `spruch` (Einblendung, `{0}` = Tempo), `zeichen` (Marke am Himmel, gemalt in `game.js`), `farbe`, `foto` (Platz der Kamera: x, Höhe über dem Boden, z) und `art` (`oma` = bunt mit Daumen im Bild, `blitzer` = schwarz-weiß mit Messzeile). `TUER` sind die Sprüche, wenn etwas fehlt. Die Fotos hängen im Finale über der Couch und landen im Bild zum Teilen. Ohne `CPS` bleibt alles wie bisher.
 
-Schneehaufen (`HAUFEN`, zurzeit nur im Weihnachtsdorf) gehören zum Boden statt zu den Rampen: `ground()` rechnet sie ein, `kahl()` ist der Boden ohne sie. Dadurch haben sie keine Seitenwände und man kommt aus jeder Richtung hinauf. Der Bauplan setzt sie mit `haufenAn(ax,az,bx,bz,hoch,r)`: Grat von a nach b, Höhe des Grats, Auslauf in Metern.
+Weitere Angaben je Checkpoint: `schief` kippt das Foto, `ton` färbt es ein (`[r,g,b]`), `stempel` druckt einen Stempel darauf.
+
+Haufen (`HAUFEN`: Schnee, Mondstaub, Handtücher, Blumen) gehören zum Boden statt zu den Rampen: `ground()` rechnet sie ein, `kahl()` ist der Boden ohne sie. Dadurch haben sie keine Seitenwände und man kommt aus jeder Richtung hinauf. Der Bauplan setzt sie mit `haufenAn(ax,az,bx,bz,hoch,r)`: Grat von a nach b, Höhe des Grats, Auslauf in Metern.
+
+## Baukasten für neue Karten
+
+- `public/karten/huegel.js`: `huegelwerk(kahl)` macht Haufen befahrbar, `rinne(punkte,breite,natur)` gräbt Rutschen, Bachbetten und Bahnen in den Hang
+- `tools/karten/werk.mjs`: Häuser, Viertel mit Haufen an den Ecken, Rampenketten, Streugut, Tempofelder, das Haus am Ende
+- `public/karten/bildwerk.js`: weiche Flächen ohne Raster, Wege, Haufen, Schatten, Meer, Minikarte, Fotoblitze
+- `DREH`: gedrehte Kästen (`w` = Winkel, `g` = Höhe eines Satteldachs). `PHYS.g`: Schwerkraft beim Fallen, auf dem Mond 0.6
+- `LOOK.neige` in der Bilddatei kippt Himmel und Horizont (Kreuzfahrtschiff)
 
 Bei solchen Karten ist jede Bahn in `PRUEFEN.bahnen` eine Liste von Wegpunkten vom Start bis nach Hause. `ABSPRUNG` legt fest, wie gut man aus einem Belag hochkommt (Tiefschnee halb so gut).
 
