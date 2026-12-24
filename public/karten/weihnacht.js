@@ -57,7 +57,8 @@ export function soil(x,z){if(x<X0)return'schnee';if(x>PLATTE)return Math.abs(z-H
   if(x>-222&&aufWeg(x,z))return'gasse';if(x>204)return x>468&&x<545&&z>-62&&z<130?'schnee':'tief';return Math.abs(z)>244?'tief':'schnee'}
 export const PLACE={schanze:'Von der Skischanze',bob:'Durch die Bobbahn',piste:'Skipiste',wald:'Verschneiter Wald',dach:'Über verschneite Dächer',oma:'Omas Drive-in',fluss:'Zugefrorener Fluss',bruecke:'Holzbrücke',unten:'Unter der Brücke durch',baum:'Christbaumverkauf',viadukt:'Nikolaus-Viadukt',markt:'Weihnachtsmarkt',bude:'Über die Buden',see:'Eislaufsee',leb:'Lebkuchenhäuser',weit:'Abgehoben'};
 export function place(p){const {x,z,y}=p,h=y-ground(x,z);if(p.t<1.5||x<X0||x>PLATTE)return'';
-  if(p.air)return Math.abs(x-SX)<26&&z>TISCHZ+8&&z<TISCHZ+60&&h>4&&p.vz>8?'schanze':p.ab>2.2?'weit':'';
+  // Die Schanze zählt nur, wenn man wirklich oben vom Tisch abspringt
+  if(p.air)return Math.abs(x-SX)<9&&z>TISCHZ&&z<TISCHZ+16&&y>SP-11&&p.vz>6?'schanze':p.ab>2.2?'weit':'';
   if(aufBob(x,z)&&h<.5&&z>-60&&z<60)return'bob';if(x<-222&&h<.5&&aufPiste(x,z)&&z>-40&&z<150)return'piste';
   if(x>-440&&x<-250&&z>-110&&z<60&&h<.5&&!aufBob(x,z))return'wald';
   for(const [i,k] of[[0,'oma'],[1,'baum']]){const c=CPS[i];if((x-c.x)*(x-c.x)+(z-c.z)*(z-c.z)<c.r*c.r)return k}

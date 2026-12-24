@@ -76,3 +76,9 @@ Eine Karte kann `CPS` angeben: Punkte, die man der Reihe nach durchfahren muss, 
 Bei solchen Karten ist jede Bahn in `PRUEFEN.bahnen` eine Liste von Wegpunkten vom Start bis nach Hause. `ABSPRUNG` legt fest, wie gut man aus einem Belag hochkommt (Tiefschnee halb so gut).
 
 Feste Karten an besonderen Tagen stehen in `SONDER` in `public/karten.js`.
+
+## Tagesreel für Karten mit Checkpoints
+
+1. `node tools/reel/feldweg.mjs weihnacht 0 1 aus.json` simuliert Könner und Hobbyfahrer auf allen Wegen, `feldbau.mjs` stellt daraus 200 Fahrer mit Namen und Aussehen zusammen (`feld-weihnacht.json`).
+2. `drehbuchtag.py` enthält Einstellungen und Sprechertext. Liegen `stimme.mp3` und `stimme.json` (Beginn und Ende je Zeile) im Arbeitsordner, richtet sich der Schnitt nach der Aufnahme.
+3. Testserver starten, `reeltag.py info`, `tontag.py`, `reeltag.py film 0 99999 bild.mp4`, danach Bild und Ton zusammenfügen.
