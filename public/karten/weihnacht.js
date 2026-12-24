@@ -25,9 +25,14 @@ const bobD=(x,z)=>{const c=bobX(z),m=(bobX(z+1)-bobX(z-1))/2;return(x-c)/Math.sq
 export const flussX=z=>6+20*sin(z*.0135),FB=12;export const flussY=z=>natur(flussX(z),z)-9.5;
 /* ---------- See am Markt ---------- */
 export const SEE=[322,128,46],SEEY=natur(SEE[0],SEE[1])-1.2;
+// off = Abstand von der Fahrbahnmitte (außen positiv), t = 0 am Anfang bis 1 am Ende des Bogens, ab = Meter davor oder dahinter
+export const KURVE={x:400,z:-186,r:40};
+export function kurve(x,z){const dx=x-KURVE.x,dz=z-KURVE.z;if(dx<0)return{off:-dz-KURVE.r,t:0,ab:-dx};if(dz>0)return{off:dx-KURVE.r,t:1,ab:dz};const r2=dx*dx+dz*dz;return{off:Math.sqrt(r2)-KURVE.r,t:r2>0?dx*dx/r2:0,ab:0}}
 // Boden ohne Schneehaufen. Danach richtet sich alles, was fest steht
 export function kahl(x,z){let y=natur(x,z);
   if(x<-205&&z>BOB[0]-26&&z<BOB[1]+26){const m=st(BOB[0]-22,BOB[0]+6,z)*(1-st(BOB[1]-4,BOB[1]+24,z));if(m>0){const d=Math.abs(bobD(x,z));if(d<21){const c=natur(bobX(z),z)-2,h=d<BB+1.6?c+4.6*(d/(BB+1.6))*(d/(BB+1.6)):lerp(c+4.6,y,st(BB+1.6,21,d));y=lerp(y,h,m)}}}
+  // Kurve vor dem Viadukt: ein Viertelkreis mit überhöhter Außenseite. Außen steigt der Schnee an und lenkt einen herum
+  if(x>360&&x<472&&z>-262&&z<-174){const {off,t,ab}=kurve(x,z),w=(1-st(13,27,off))*st(-26,-13,off)*(1-st(0,x<KURVE.x?34:9,ab));if(w>0){const b=st(0,.2,t)*(1-st(.68,1,t)),yc=lerp(natur(Math.min(x,KURVE.x),KURVE.z-KURVE.r),natur(KURVE.x+KURVE.r,KURVE.z),t);y=lerp(y,yc+b*(.2*off+(off>0?.014*off*off:0)),w)}}
   // Unter dem Schanzentisch wird der Wall der Bobbahn abgetragen, sonst ragt er durch die Schanze
   if(z>-112&&z<-64&&Math.abs(x-SX)<15){const t=SP-16.8;if(y>t)y=lerp(y,t,(1-st(10,15,Math.abs(x-SX)))*st(-112,-100,z)*(1-st(-76,-64,z)))}
   if(x>-60&&x<78){const d=Math.abs(x-flussX(z));if(d<29)y=lerp(flussY(z),y,st(FB-1,29,d))}
@@ -53,15 +58,17 @@ export const edge=frame(-765,650,-341,341,30);
 export const SX=-478,ZU=[-586,-492],SP=natur(-586,-176)-2,TISCHZ=-78;     // Skischanze: Mitte, Zufahrt, Höhe der Plattform, Schanzentisch
 export const VX=440,VZ=[-186,62],HV=z=>lerp(natur(VX,VZ[0])-.05,natur(VX,VZ[0])-7,clamp((z-VZ[0])/(VZ[1]-VZ[0]),0,1)); // Viadukt
 export const MARKT=[262,392,-84,18],BAUM=[327,-33];                          // Marktplatz und großer Christbaum
+// Seilbahn von der Bergstation zur Kirche: Stützen als [x, Seilhöhe, z]
+export const SEIL=[[-742,-150,30],[-665,-83,26],[-579,-8,31],[-492,67,33],[-262,268,34]].map(([x,z,h])=>[x,natur(x,z)+h,z]);
 export const WAND=[413,421,-138,112];                                       // Gletscherwand hinter dem Markt: nur nördlich über das Viadukt oder südlich am See vorbei
 export const BRUECKEN=[156,-34,-214];
-export const SOLID=entpacken(daten.SOLID),RAMP=entpacken(daten.RAMP),ROUND=entpacken(daten.ROUND),PROP=entpacken(daten.PROP),CAN=entpacken(daten.CAN),PAD=entpacken(daten.PAD),BOTS=daten.BOTS;
+export const SOLID=entpacken(daten.SOLID),RAMP=entpacken(daten.RAMP),ROUND=entpacken(daten.ROUND),DREH=entpacken(daten.DREH||{f:[],z:[]}),PROP=entpacken(daten.PROP),CAN=entpacken(daten.CAN),PAD=entpacken(daten.PAD),BOTS=daten.BOTS;
 /* ---------- Beläge, Orte, Namen ---------- */
 // Abseits der Wege liegt Tiefschnee, der stark bremst: geradeaus durchs Gelände lohnt sich nicht
 export const AUSLAUF=[[-478,-70],[-478,44],[-440,110],[-380,168],[-330,190]],ZUBRINGER=[[-640,-190],[-582,-176]],EINFAHRT=[[-634,-186],[-596,-168],[-572,-150]];
-export const PISTE=[[-640,-190],[-622,-140],[-616,-70],[-602,20],[-556,102],[-470,160],[-360,196],[-215,205]],WEG=[[[-215,205],[-196,205],[-196,-240]],[[-115,250],[-115,-250]],[[118,250],[118,-250]],[[196,250],[196,-205],[215,-205]],...[156,60,-34,-124,-214].flatMap(z=>[[[-196,z],[-30,z]],[[45,z],[196,z]]]),[[215,-205],[262,-120],[262,30],[250,90]],[[262,170],[330,205],[440,190],[548,170]],[[356,160],[440,190]],[[215,-205],[330,-212],[432,-208],[440,-180]],[[440,62],[462,120],[500,160],[548,170]]];
+export const PISTE=[[-640,-190],[-622,-140],[-616,-70],[-602,20],[-556,102],[-470,160],[-360,196],[-215,205]],WEG=[[[-215,205],[-196,205],[-196,-240]],[[-115,250],[-115,-250]],[[118,250],[118,-250]],[[196,250],[196,-205],[215,-205]],...[156,60,-34,-124,-214].flatMap(z=>[[[-196,z],[-30,z]],[[45,z],[196,z]]]),[[215,-205],[262,-120],[262,30],[254,72],[252,112],[258,146],[276,176],[330,203],[440,190],[548,170]],[[356,160],[440,190]],[[215,-205],[280,-215],[340,-224],[400,-226],...[15,30,45,60,75].map(g=>[KURVE.x+KURVE.r*sin(g*PI/180),KURVE.z-KURVE.r*cos(g*PI/180)]),[440,-186],[440,-180]],[[440,62],[462,120],[500,160],[548,170]]];
 const naehe=(L,x,z,b)=>{for(let i=0;i<L.length-1;i++){const ax=L[i][0],az=L[i][1],dx=L[i+1][0]-ax,dz=L[i+1][1]-az,t=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1),qx=x-ax-dx*t,qz=z-az-dz*t;if(qx*qx+qz*qz<b*b)return true}return false};
-export const aufBob=(x,z)=>x<-205&&z>BOB[0]&&z<BOB[1]&&Math.abs(bobD(x,z))<BB,aufWeg=(x,z)=>WEG.some(L=>naehe(L,x,z,6)),aufPiste=(x,z)=>naehe(PISTE,x,z,14),aufSpur=(x,z)=>naehe(AUSLAUF,x,z,12)||naehe(ZUBRINGER,x,z,9)||naehe(EINFAHRT,x,z,9);
+export const aufBob=(x,z)=>x<-205&&z>BOB[0]&&z<BOB[1]&&Math.abs(bobD(x,z))<BB,inKurve=(x,z)=>{if(x<KURVE.x||z>KURVE.z||x>455||z<-242)return false;const o=kurve(x,z).off;return o>-10&&o<10},aufWeg=(x,z)=>inKurve(x,z)||WEG.some(L=>naehe(L,x,z,6)),aufPiste=(x,z)=>naehe(PISTE,x,z,14),aufSpur=(x,z)=>naehe(AUSLAUF,x,z,12)||naehe(ZUBRINGER,x,z,9)||naehe(EINFAHRT,x,z,9);
 export function soil(x,z){if(x<X0||ground(x,z)>kahl(x,z)+.4)return'schnee';if(x>PLATTE)return Math.abs(z-HOME.z)<9?'gasse':'schnee';
   if(x<-205){if(aufBob(x,z))return'bob';return aufPiste(x,z)||aufSpur(x,z)?'piste':x<-228?'tief':'schnee'}
   if(x>-60&&x<78&&Math.abs(x-flussX(z))<FB)return'eis';if((x-SEE[0])*(x-SEE[0])+(z-SEE[1])*(z-SEE[1])<SEE[2]*SEE[2])return'eis';
@@ -88,4 +95,4 @@ export const CARS=[];{const am=(k,pts,v,o,h,c,r)=>{const m=mover(k,loop(pts,v,o)
   // Die Schlitten fahren am Rand und auf den Hauptwegen in dieselbe Richtung wie man selbst
   const D1=[[-199.4,156],[-199.4,-34],[-111.6,-34],[-111.6,156]],D2=[[114.6,156],[114.6,-124],[199.4,-124],[199.4,156]];for(let k=0;k<2;k++){am('kutsche',D1,9,k/2+.1,2.6,[-3,-1,1,3],1.3);am('kutsche',D2,9,k/2,2.6,[-3,-1,1,3],1.3)}
   am('raupe',[[-620,-60],[-606,20],[-574,86],[-586,92],[-617,24],[-630,-60]],6,.2,3.4,[-2,0,2],2.2);
-  for(let k=0;k<5;k++){const r=14+k*6,s=k&1?1:-1,w=.42-.03*k;CARS.push(mover('laeufer',t=>{const a=s*(t*w+k*1.3),x=SEE[0]+cos(a)*r,z=SEE[1]+sin(a)*r,vx=-sin(a)*r*w*s,vz=cos(a)*r*w*s,v=r*w;return{x,z,y:SEEY,vx,vz,dx:vx/v,dz:vz/v}},1.7,[0],.5,[[SEE[0]-r,SEE[1]-r],[SEE[0]+r,SEE[1]+r]]))}}
+  for(let k=0;k<5;k++){const r=8+k*4.4,s=k&1?1:-1,w=.5-.04*k;CARS.push(mover('laeufer',t=>{const a=s*(t*w+k*1.3),x=SEE[0]+cos(a)*r,z=SEE[1]+sin(a)*r,vx=-sin(a)*r*w*s,vz=cos(a)*r*w*s,v=r*w;return{x,z,y:SEEY,vx,vz,dx:vx/v,dz:vz/v}},1.7,[0],.5,[[SEE[0]-r,SEE[1]-r],[SEE[0]+r,SEE[1]+r]]))}}

@@ -10,6 +10,8 @@ export function grund(scene){
   class Acc{constructor(){this.p=[];this.n=[];this.c=[]}
     tri(a,b,c,k1,k2=k1,k3=k1){vn.copy(b).sub(a).cross(vb.copy(c).sub(a)).normalize();
       this.p.push(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z);for(let i=0;i<3;i++)this.n.push(vn.x,vn.y,vn.z);for(const k of[k1,k2,k3])this.c.push(k.r,k.g,k.b)}
+    // Dreieck mit eigener Farbe und Richtung je Ecke: wirkt rund statt kantig
+    weich(a,b,c,na,nb,nc,k1,k2,k3){if((b.z-a.z)*(c.x-a.x)-(b.x-a.x)*(c.z-a.z)<0){[b,c]=[c,b];[nb,nc]=[nc,nb];[k2,k3]=[k3,k2]}this.p.push(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z);for(const n of[na,nb,nc])this.n.push(n.x,n.y,n.z);for(const k of[k1,k2,k3])this.c.push(k.r,k.g,k.b)}
     geo(g,m,c){const q=g.attributes.position,k=rgb(c),v=[new T.Vector3,new T.Vector3,new T.Vector3];
       for(let i=0;i<q.count;i+=3){for(let j=0;j<3;j++)v[j].fromBufferAttribute(q,i+j).applyMatrix4(m);this.tri(v[0],v[1],v[2],k)}}
     mesh(mat){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(this.p,3));g.setAttribute('normal',new T.Float32BufferAttribute(this.n,3));g.setAttribute('color',new T.Float32BufferAttribute(this.c,3));return new T.Mesh(g,mat)}}

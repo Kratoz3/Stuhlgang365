@@ -1,8 +1,8 @@
 // Bauplan der Karte „Weihnachtsdorf“: stellt Schanze, Häuser, Brücken, Viadukt, Buden, Bäume und Kleinkram auf. Läuft nur beim Entwickeln (npm run karte weihnacht),
 // das Ergebnis landet in public/karten/weihnacht-daten.js. Gelände und feste Maße stehen in public/karten/weihnacht.js.
 import {PI,TAU,clamp,lerp,rng,box,ramp,pick,MASS} from '../../public/sim.js';
-import {TOP,X0,PLATTE,natur,kahl,ground,haufen,START,HOME,CPS,BOB,BB,bobX,flussX,flussY,FB,SEE,SX,ZU,SP,TISCHZ,VX,VZ,HV,MARKT,BAUM,WAND,BRUECKEN,PISTE,GLEIS,aufBob,aufWeg,aufPiste,aufSpur} from '../../public/karten/weihnacht.js';
-export const SOLID=[],RAMP=[],ROUND=[],PROP=[],CAN=[],PAD=[],HAUFEN=[];
+import {TOP,X0,PLATTE,natur,kahl,ground,haufen,HAUFEN as GEBAUT,START,HOME,CPS,BOB,BB,bobX,flussX,flussY,FB,SEE,SX,ZU,SP,TISCHZ,VX,VZ,HV,MARKT,BAUM,WAND,BRUECKEN,PISTE,SEIL,KURVE,kurve,GLEIS,aufBob,aufWeg,aufPiste,aufSpur} from '../../public/karten/weihnacht.js';
+export const SOLID=[],RAMP=[],ROUND=[],PROP=[],CAN=[],PAD=[],HAUFEN=[],DREH=[];
 const R=rng(2412),R2=rng(24),g=kahl,SPERR=[],sperr=(a,b,c,d,m=1)=>SPERR.push([a-m,b+m,c-m,d+m]),zu=(x,z,m=1.2)=>SPERR.some(q=>x>q[0]-m&&x<q[1]+m&&z>q[2]-m&&z<q[3]+m);
 const put=(k,x,z,y,a=R2()*TAU,r)=>PROP.push({k,x,z,r:r||.6,m:MASS[k],a,...(y===undefined?{}:{y})});
 const ecken=(a,b,c,d)=>[g(a,c),g(b,c),g(a,d),g(b,d),g((a+b)/2,(c+d)/2)],low=(...q)=>Math.min(...ecken(...q)),high=(...q)=>Math.max(...ecken(...q));
@@ -58,22 +58,31 @@ for(const [z,s] of[[90,-5],[-66,4],[20,6]]){const x=flussX(z)+s;RAMP.push({...ra
 /* ---------- Nikolaus-Viadukt ---------- */
 { const [a,b]=VZ,n=10;ketteZ(a,b-14,n,VX-6,VX+6,HV,'viadukt',{dick:1.6});RAMP.push({...ramp(VX-6,VX+6,b-14,b,HV(b-14),HV(b)+3,'z','viadukt'),y0:HV(b)-2,dick:1.6,c:n});
   for(const s of[-1,1])for(let i=0;i<n;i++){if(i===4)continue;const u=lerp(a+14,b-14,i/n),v=lerp(a+14,b-14,(i+1)/n),x=VX+s*6.2;RAMP.push({...ramp(x-.35,x+.35,u,v,HV(u)+1,HV(v)+1,'z','bande'),y0:Math.min(HV(u),HV(v))-1.6,dick:2.6})}
-  for(let z=a+30;z<b;z+=22){const h=HV(z)-1.7-g(VX,z);if(h>2)ROUND.push({x:VX,z,r:1.7,h,k:'bogen2'})}for(const z of[-150,-70,10])tempo(VX,z,0,1,HV(z));for(const z of[-110,-20])loescher(VX,z,HV(z));tempo(VX-1,a-16,.05,1);sperr(VX-8,VX+8,a-24,b+34) }
+  for(let z=a+30;z<b;z+=22){const h=HV(z)-1.7-g(VX,z);if(h>2)ROUND.push({x:VX,z,r:1.7,h,k:'bogen2'})}for(const z of[-150,-70,10])tempo(VX,z,0,1,HV(z));for(const z of[-110,-20])loescher(VX,z,HV(z));sperr(VX-8,VX+8,a-24,b+34) }
 /* ---------- Weihnachtsmarkt ---------- */
 { const [a,b,c,d]=MARKT;ROUND.push({x:BAUM[0],z:BAUM[1],r:5.4,h:36,k:'grossbaum'},{x:288,z:-2,r:7.4,h:8,k:'karussell'},{x:372,z:-60,r:3.6,h:14,k:'pyramide'});for(const o of ROUND.slice(-3))sperr(o.x-o.r,o.x+o.r,o.z-o.r,o.z+o.r,2);
-  let i=0;const bude=(x,z,w,t)=>{const y=high(x-w/2,x+w/2,z-t/2,z+t/2)+3.3;SOLID.push({...box(x-w/2,x+w/2,z-t/2,z+t/2,y,'bude',low(x-w/2,x+w/2,z-t/2,z+t/2)-2),c:i++});sperr(x-w/2,x+w/2,z-t/2,z+t/2)};
-  for(const x of[284,304,350])for(const z of[-72,-58])bude(x,z,5,11);for(const x of[308,346,366])for(const z of[-6,8])bude(x,z,5,11);for(const z of[-34,-20])bude(384,z,5,11);for(const z of[-46,-32])bude(272,z,5,11);
-  // Auffahrten auf die Budendächer, nach Süden
-  for(const [x,z] of[[284,-77.5],[350,-77.5],[308,-11.5]]){const y=SOLID.find(q=>q.k==='bude'&&Math.abs(q.x0+2.5-x)<.1&&Math.abs(q.z0-z)<.1).y1;RAMP.push({...ramp(x-2.4,x+2.4,z-9,z,g(x,z-9)-.05,y,'z','brett'),y0:low(x-2.4,x+2.4,z-9,z)-2});sperr(x-3,x+3,z-14,z)}tempo(262,-60,0,1);tempo(262,20,-.1,1);loescher(327,-52);loescher(400,40) }
+  // Buden stehen in Ringen um Baum, Karussell und Pyramide, die Theke zur Mitte, jede etwas anders gedreht und groß. Dazwischen runde Glühweinzelte
+  const M=rng(77),STAND=[];let i=0;const passt=(x,z,q)=>x-q>270&&x+q<b-1&&z-q>c+1&&z+q<d-1&&STAND.every(s=>Math.hypot(s[0]-x,s[1]-z)>s[2]+q+1.7)&&ROUND.slice(-3).concat(ROUND.filter(o=>o.k==='zelt')).every(o=>o.k==='tanne'||Math.hypot(o.x-x,o.z-z)>o.r+q+2.2);
+  const ring=(mx,mz,r,W)=>{for(const g0 of W){const a=(g0+(M()-.5)*12)*PI/180,q=r+(M()-.5)*3,x=mx+Math.cos(a)*q,z=mz+Math.sin(a)*q,hx=2.1+M()*1.1,hz=1.5+M()*.5,w=Math.atan2(-Math.cos(a),-Math.sin(a))+(M()-.5)*.45+(r>20&&i%2?PI:0),k=Math.hypot(hx,hz);if(!passt(x,z,k))continue;
+    const E=[[-1,-1],[1,-1],[-1,1],[1,1]].map(([u,v])=>[x+u*hx*Math.cos(w)+v*hz*Math.sin(w),z-u*hx*Math.sin(w)+v*hz*Math.cos(w)]),y=E.map(e=>g(...e));DREH.push({x,z,hx,hz,w,y0:Math.min(...y)-1.5,y1:Math.max(...y)+2.7+M()*.6,g:.5+M()*.6,k:'bude',c:i++});STAND.push([x,z,k]);sperr(x-k,x+k,z-k,z+k,.4)}};
+  ring(BAUM[0],BAUM[1],15.5,[25,75,125,205,255,305]);ring(BAUM[0],BAUM[1],30,[8,38,62,100,150,232,262,290,318,342]);ring(288,-2,14.5,[20,75,215,265,320]);ring(372,-60,11.5,[10,75,140,205,280]);ring(352,2,11,[30,95,150,250]);
+  for(const [x,z] of[[306,-14],[346,-66],[374,-22],[300,-52],[332,8]]){const q=1.9+M()*.7;if(passt(x,z,q)){ROUND.push({x,z,r:q,h:4.2+M()*.8,k:'zelt',c:i++});sperr(x-q,x+q,z-q,z+q,.4)}}
+  // An drei Buden türmt sich hinten der geräumte Schnee: da geht es aufs Dach
+  for(const q of[...DREH].filter(q=>Math.hypot(q.x-BAUM[0],q.z-BAUM[1])>24).sort((p,o)=>p.z-o.z).filter((_,k,L)=>k===0||k===Math.floor(L.length/2)||k===L.length-1)){const at=(u,v)=>[q.x+u*Math.cos(q.w)+v*Math.sin(q.w),q.z-u*Math.sin(q.w)+v*Math.cos(q.w)],A=at(-q.hx*.6,-q.hz-.4),E=at(q.hx*.6,-q.hz-.4);haufenAn(...A,...E,q.y1+.25,8.6)}
+  tempo(262,-60,0,1);tempo(262,20,-.1,1);loescher(327,-52);loescher(400,40) }
 /* ---------- Gletscherwand ---------- */
 {const [a,b,c,d]=WAND,n=21;for(let i=0;i<n;i++){const u=lerp(c,d,i/n),v=lerp(c,d,(i+1)/n),x0=a+R()*2.4,x1=b-R()*2.4;SOLID.push({...box(x0,x1,u,v+.05,high(x0,x1,u,v)+10+R()*5-(i===0||i===n-1?3:0),'gletscher',low(x0,x1,u,v)-3),c:i})}sperr(a,b,c,d,3)}
 /* ---------- See, Lebkuchenhäuser ---------- */
 for(const [x,z,a,b] of[[290,96,.5,1],[340,150,1,.25]])tempo(x,z,a,b);loescher(322,128);
-RAMP.push({...ramp(338,350,96,112,g(344,96)-.05,g(344,112)+3.6,'z','scholle'),y0:g(344,104)-2});sperr(336,352,84,113);
+// Eisscholle am Ostufer: springt über das Ufer Richtung Zuhause
+RAMP.push({...ramp(348,364,127,140,g(348,133)-.05,g(364,133)+3.6,'x','scholle'),y0:g(356,133)-2});sperr(330,385,125,142);
 { let i=0;for(const [x,z,w,t,f] of[[478,-46,17,16,'x'],[500,-40,15,18,'x'],[488,-8,18,16,'x'],[514,2,16,18,'x'],[480,28,16,17,'x'],[506,40,17,18,'z'],[526,68,15,17,'x'],[488,84,16,16,'x'],[512,104,17,17,'x']]){const y=haus(x-w/2,x+w/2,z-t/2,z+t/2,4+i%3*.7,f,{k:'lebhaus',steil:.5});SOLID.at(-1).c=i++;if([0,2,4,7].includes(i-1))haufenAn(x-4,z-t/2-.7,x+4,z-t/2-.7,y+.3)} }
 /* ---------- Schneehaufen im freien Gelände ---------- */
 for(const [x,z,d] of[[-400,150,'o'],[-300,130,'s'],[-560,-90,'s'],[-255,150,'s'],[420,130,'s'],[540,-10,'s'],[230,60,'s'],[400,180,'o'],[-340,-215,'o'],[300,196,'o'],[525,150,'o']]){if(zu(x,z,5)||aufBob(x-9,z)||aufBob(x+9,z)||aufBob(x,z))continue;
   if(d==='s')haufenAn(x-2.5,z-3,x+2.5,z-3,g(x,z-3)+3.8,11.5);else haufenAn(x-3,z-2.5,x-3,z+2.5,g(x-3,z)+3.8,11.5)}
+/* ---------- Kurve vor dem Viadukt freihalten, Stützen der Seilbahn ---------- */
+for(let x=372;x<470;x+=6)for(let z=-256;z<-176;z+=6){const o=kurve(x,z).off;if(o>-15&&o<24)sperr(x-3,x+3,z-3,z+3,0)}
+for(const [x,y,z] of SEIL){ROUND.push({x,z,r:.8,h:y-g(x,z),k:'liftmast'});sperr(x-3,x+3,z-3,z+3)}
 /* ---------- Bäume ---------- */
 { const T=[],nahBob=(x,z)=>x<-205&&z>BOB[0]-14&&z<BOB[1]+14&&Math.abs(x-bobX(z))<19,gleis=(x,z)=>x>GLEIS[0][0]-6&&x<GLEIS[1][0]+6&&z>GLEIS[0][1]-6&&z<GLEIS[2][1]+6,
     pflanze=(n,x0,x1,z0,z1,ab,s0=.85,s1=.7)=>{for(let i=0,k=0;i<n&&k<n*9;k++){const x=lerp(x0,x1,R2()),z=lerp(z0,z1,R2());if(zu(x,z,3)||nahBob(x,z)||aufSpur(x,z)||aufSpur(x+4,z)||aufSpur(x-4,z)||aufPiste(x,z)||aufPiste(x+4,z)||aufPiste(x-4,z)||x>-222&&(aufWeg(x,z)||aufWeg(x+4,z)||aufWeg(x,z+4)||aufWeg(x,z-4)||aufWeg(x-4,z))||x>-56&&x<72&&Math.abs(x-flussX(z))<25||Math.hypot(x-SEE[0],z-SEE[1])<SEE[2]+8||gleis(x,z)||x>PLATTE-6&&Math.abs(z-HOME.z)<26||T.some(q=>Math.hypot(q[0]-x,q[1]-z)<ab))continue;const s=s0+R2()*s1;T.push([x,z]);ROUND.push({x,z,r:.85*s,h:8.6*s,k:'tanne',s});i++}};
@@ -87,26 +96,26 @@ streu(34,-634,-230,-190,215,['skifahrer','skifahrer','schlitten'],aufPiste);stre
 streu(110,-196,196,-240,240,['schneemann','paeckchen','christbaum','laternchen','schlitten','schneeball','lebmann'],(x,z)=>aufWeg(x,z));streu(40,-196,196,-240,240,['schneemann','schneeball','schneeball','christbaum'],(x,z)=>!aufWeg(x,z)&&Math.abs(x-flussX(z))>25);
 streu(18,-30,45,-320,320,['schneeball','schlitten'],(x,z)=>Math.abs(x-flussX(z))<FB-2);streu(64,MARKT[0],MARKT[1],MARKT[2],MARKT[3],['paeckchen','lebmann','customer','customer','zucker','laternchen','christbaum']);streu(60,205,545,-220,320,['zucker','schneemann','schneeball','rentier','lebmann'],(x,z)=>Math.hypot(x-SEE[0],z-SEE[1])>SEE[2]);streu(40,455,545,-60,130,['zucker','lebmann','zucker','bonbon']);
 for(let i=0;i<34;i++){const z=-300+i*18;for(const x of[-105,-125,108,128])if(R2()<.34&&frei(x+(x>0?1:-1)*0,z,.8)&&Math.abs(((z+600)%90)-60)>8)put('mast',x,z,undefined,x<-115||x>0&&x<118?0:PI)}
-for(const [x,z,a,b] of[[-196,120,.02,-1],[-196,0,.02,-1],[-115,100,0,-1],[-115,-80,0,-1],[118,20,0,-1],[118,-90,0,-1],[196,-20,0,-1],[196,-160,.1,-1],[-150,60,1,0],[90,-124,1,0],[150,-214,1,0],[-150,-124,1,0],[236,-160,.6,1],[262,-104,0,1],[420,60,.7,1],[500,160,1,.15],[560,170,1,0],[250,150,.6,.8],[380,196,1,-.1],[330,-205,1,.05],[400,-206,1,.1],[-626,-160,.4,1]])if(frei(x,z,2.6))tempo(x,z,a,b);
-for(const [x,z] of[[-196,70],[-115,20],[-115,-160],[118,100],[118,-60],[196,60],[-160,-34],[160,60],[240,-120],[230,120],[460,140],[540,160],[470,-120],[380,-214],[-560,-40],[-360,100],[-250,-20],[-430,20],[-330,-40],[-620,110],[-260,-190]])if(frei(x,z,1))loescher(x,z);
+for(const [x,z,a,b] of[[-196,120,.02,-1],[-196,0,.02,-1],[-115,100,0,-1],[-115,-80,0,-1],[118,20,0,-1],[118,-90,0,-1],[196,-20,0,-1],[196,-160,.1,-1],[-150,60,1,0],[90,-124,1,0],[150,-214,1,0],[-150,-124,1,0],[236,-160,.6,1],[262,-104,0,1],[420,60,.7,1],[500,160,1,.15],[560,170,1,0],[250,150,.6,.8],[380,196,1,-.1],[318,-220.5,1,-.14],[392,-226,1,0],[436.7,-202,.42,1],[-626,-160,.4,1]])if(frei(x,z,2.6))tempo(x,z,a,b);
+for(const [x,z] of[[-196,70],[-115,20],[-115,-160],[118,100],[118,-60],[196,60],[-160,-34],[160,60],[240,-120],[230,120],[460,140],[540,160],[470,-120],[362,-225],[-560,-40],[-360,100],[-250,-20],[-430,20],[-330,-40],[-620,110],[-260,-190]])if(frei(x,z,1))loescher(x,z);
 /* ---------- Zuhause ---------- */
 {const Z=HOME.z;for(const [i,z] of[-300,-235,-170,-105,-40,25,85,255,318].entries()){const x=572+(i%2)*14;haus(x,x+15,z-7.5,z+7.5,5.4,i%3?'x':'z',{k:'haus'});ROUND.push({x:x-9,z:z+9,r:.76,h:7.7,k:'tanne',s:.9})}
   ROUND.push({x:595,z:Z-9.4,r:.6,h:6,k:'tor'},{x:595,z:Z+9.4,r:.6,h:6,k:'tor'});SOLID.push(box(620,632.4,Z-7.9,Z+7.9,8,'heim'),box(600,634,Z-10.6,Z-9.3,1.5,'hecke'),box(600,634,Z+9.3,Z+10.6,1.5,'hecke'));sperr(556,640,Z-12,Z+12);
   for(const [x,z] of[[607,5.8],[608.6,-6],[611,6.8]])put('zwerg',x,Z+z,0);streu(16,556,640,-320,320,['schneemann','christbaum','schneeball','zucker']);for(const s of[-1,1])ROUND.push({x:588,z:Z+s*6.2,r:.65,h:.95,k:'kuebel'});loescher(572,Z,0);loescher(560,Z-60,0)}
 // Der Chef sucht dich, heute mit roter Mütze
 for(const [x,z] of[[-650,-186],[-600,40],[-300,190],[-115,140],[flussX(-20),-20],[118,-170],[330,-14],[300,180],[566,163]])put('boss',x,z,undefined,-TAU/4);
-for(const [x,z] of[[-650,-174],[-606,-170],[-186.5,190],[-107.5,147.5],[221,-175],[268,-112],[430,-214],[540,190]])ROUND.push({x,z,r:.16,h:4.4,k:'wegweiser'});
+for(const [x,z] of[[-650,-174],[-606,-170],[-186.5,190],[-107.5,147.5],[221,-175],[268,-112],[411,-207],[540,190]])ROUND.push({x,z,r:.16,h:4.4,k:'wegweiser'});
 // Am quer geneigten Hang stünde die Auffahrt an einer Seite über dem Boden, da bliebe man hängen: Unterkante auf den tiefsten Punkt der Einfahrt legen
-for(const r of RAMP){if(!['scholle','brett'].includes(r.k))continue;const X=r.d==='x',auf=r.b>r.a,e=X?(auf?r.x0:r.x1):(auf?r.z0:r.z1),L=X?[r.z0,(r.z0+r.z1)/2,r.z1]:[r.x0,(r.x0+r.x1)/2,r.x1],y=Math.min(...L.map(q=>X?g(e,q):g(q,e)))-.05;if(auf)r.a=y;else r.b=y}
+for(const r of RAMP){if(!['scholle'].includes(r.k))continue;const X=r.d==='x',auf=r.b>r.a,e=X?(auf?r.x0:r.x1):(auf?r.z0:r.z1),L=X?[r.z0,(r.z0+r.z1)/2,r.z1]:[r.x0,(r.x0+r.x1)/2,r.x1],y=Math.min(...L.map(q=>X?g(e,q):g(q,e)))-.05;if(auf)r.a=y;else r.b=y}
 // Wo eine Platte flach auf dem Boden aufsetzt, könnte man sich darunter verkeilen. Diese spitzen Winkel werden unsichtbar gefüllt
-for(const r of RAMP.filter(r=>r.dick!==undefined&&r.k!=='bande')){const n=16,X=r.d==='x',l0=X?r.x0:r.z0,l1=X?r.x1:r.z1,at=q=>[lerp(l0,l1,q),lerp(r.a,r.b,q)],quer=X?[r.z0,(r.z0+r.z1)/2,r.z1]:[r.x0,(r.x0+r.x1)/2,r.x1],eng=q=>{const [u,y]=at(q);return Math.max(...quer.map(v=>y-r.dick-(X?g(u,v):g(v,u))))<2.1};
+for(const r of RAMP.filter(r=>r.dick!==undefined&&r.k!=='bande')){const n=16,X=r.d==='x',l0=X?r.x0:r.z0,l1=X?r.x1:r.z1,at=q=>[lerp(l0,l1,q),lerp(r.a,r.b,q)],quer=X?[r.z0,(r.z0+r.z1)/2,r.z1]:[r.x0,(r.x0+r.x1)/2,r.x1],eng=q=>{const [u,y]=at(q);return Math.max(...quer.map(v=>y-r.dick-(X?g(u,v):g(v,u))))<3.1};
   for(let i=0;i<n;){if(!eng((i+.5)/n)){i++;continue}let j=i;while(j<n&&eng((j+.5)/n))j++;const [u0,y0]=at(i/n),[u1,y1]=at(j/n),q=X?[u0,u1,r.z0+.02,r.z1-.02]:[r.x0+.02,r.x1-.02,u0,u1];RAMP.push({...ramp(...q,y0-.3,y1-.3,r.d,'fuell'),y0:low(...q)-3});i=j}}
 // Ab hier zählt der Boden mit Haufen: Löscher, die trotzdem auf einem liegen, kommen obendrauf
-haufen(HAUFEN);for(const c of CAN)if(Math.abs(c.y-g(c.x,c.z))<.01)c.y=ground(c.x,c.z);
+{const alt=GEBAUT;haufen(HAUFEN);for(const c of CAN)if(Math.abs(c.y-g(c.x,c.z))<.01)c.y=ground(c.x,c.z);haufen(alt)} // danach gelten wieder die gerundeten Haufen aus der Datei, sonst rechnen Bots und Spiel verschieden
 /* ---------- Wege, auf denen der Praktikant und die Tests fahren ---------- */
 const A0=[START.x,START.z],C1=[CPS[0].x,CPS[0].z],C2=[CPS[1].x,CPS[1].z],ZH=[[545,HOME.z],[595,HOME.z],[612,HOME.z]];
 export const E1={piste:[...PISTE.slice(0,-1)],bob:[[-634,-186],[-596,-168],...Array.from({length:18},(_,i)=>lerp(-150,176,i/17)).map(z=>[bobX(z),z])],schanze:[[-640,-184],[-586,-176],[-486,-176],[SX,-162],[SX,TISCHZ],[SX,40],[-400,140]]};
 export const E2={fluss:[[-199,172],[-180,157],[-150,156],[-70,156],[flussX(132)-16,136],...[110,60,10,-40,-90,-140].map(z=>[flussX(z),z]),[flussX(-178)+4,-178],[40,-199],[110,-207],[196,-208]],gasse:[[-196,170],[-196,60],[-115,60],[-115,-34],[118,-34],[118,-124],[196,-124]],ost:[[-196,160],[-30,156],[118,156],[118,-124],[190,-170]]};
-export const E3={viadukt:[[300,-207],[420,-207],[VX,-188],[VX,62],[490,140]],markt:[[262,-120],[262,30],[262,90],[330,170],[440,184]],see:[[255,-130],[256,60],[322,128],[440,180]]};
+export const E3={viadukt:[[280,-215],[340,-224],[400,-226],[420,-220.6],[434.6,-206],[VX,-188],[VX,62],[490,140]],markt:[[262,-120],[262,30],[262,90],[330,170],[440,184]],see:[[255,-130],[256,60],[322,128],[440,180]]};
 export const weg=(a,b,c)=>[A0,...E1[a],C1,...E2[b],C2,...E3[c],...ZH];
 export const PRUEFEN={bahnen:[weg('piste','fluss','markt'),weg('bob','gasse','viadukt'),weg('schanze','fluss','viadukt'),weg('bob','ost','see')],bots:[]};

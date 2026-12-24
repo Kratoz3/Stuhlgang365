@@ -23,24 +23,29 @@ export function bauen(K,bild0,licht){
     bild0.horizont?.((g2,p,s,c2,ro)=>A.geo(base[g2],mat4(p,s,ro),c2),rng(5),kette);if(A.p.length){const h=A.mesh(mat({vertexColors:true}));h.renderOrder=-1;h.frustumCulled=false;m.add(h)}return m}
 
   /* ---------- Bauen: alles landet in Kacheln ---------- */
-  const KA=LOOK.kachel||64,chunks={},acc=(x,z,g)=>chunks[Math.floor(x/KA)+','+Math.floor(z/KA)+(g?typeof g==='string'?g:'g':'s')]||=g==='k'?new Schatten:typeof g==='string'&&g!=='d'?new Fassade:new Acc,W=(x,y,z)=>new V(x,y,z),quad=K.quad;
+  const KA=LOOK.kachel||64,chunks={},acc=(x,z,g)=>chunks[Math.floor(x/KA)+','+Math.floor(z/KA)+(g?typeof g==='string'?g:'g':'s')]||=g==='k'?new Schatten:typeof g==='string'&&!'dsg'.includes(g)?new Fassade:new Acc,W=(x,y,z)=>new V(x,y,z),quad=K.quad;
   const gy=S.M.kahl||S.ground,place=(x,z,y=gy(x,z),yaw=0)=>{const F=new T.Matrix4().makeRotationY(yaw).setPosition(x,y,z);return(g,p,s,c,r,gl)=>acc(x,z,gl).geo(base[g],F.clone().multiply(mat4(p,s,r)),c)};
   const flat=(x0,x1,z0,z1,y,c,g)=>quad(acc((x0+x1)/2,(z0+z1)/2,g),W(x0,y,z0),W(x0,y,z1),W(x1,y,z1),W(x1,y,z0),c);
   const board=(str,x,y,z,w,h,bg,fg,yaw)=>{const m=text(str,w,h,bg,fg);m.position.set(x,y,z);m.rotation.y=yaw;scene.add(m);return m}; // yaw -90°: lesbar für alle, die nach Osten fahren
   const EAST=-Math.PI/2,WEST=Math.PI/2;
   // Gelände: Gitter aus xs und zs. Felder mit Feinheit n werden n-mal unterteilt, am Rand zu gröberen Nachbarn passt sich die Kante an
   // boden() ist die Höhe des gezeichneten Geländes. Es besteht aus Dreiecken und weicht deshalb etwas vom gerechneten Boden ab. Linien und Schatten liegen damit immer sauber auf
-  let gitter=null;const zelle=(L,v)=>{let a=0,b=L.length-1;while(b-a>1){const m=(a+b)>>1;if(L[m]<=v)a=m;else b=m}return a};
-  const boden=(x,z)=>{if(!gitter)return gy(x,z);const {xs,zs}=gitter,i=zelle(xs,x),j=zelle(zs,z),x0=xs[i],x1=xs[i+1],z0=zs[j],z1=zs[j+1],u=(x-x0)/(x1-x0),w=(z-z0)/(z1-z0),a=gy(x0,z0),c=gy(x1,z1);if(w>=u){const b=gy(x0,z1);return a+w*(b-a)+u*(c-b)}const d=gy(x1,z0);return a+u*(d-a)+w*(c-d)};
+  // wie.glatt(x,z,n) = Farbe je Ecke, dann wird weich schattiert. wie.tiefer(x,z) = so weit liegt das gezeichnete Gelände unter dem echten Boden, wo Eis darüberliegt
+  let gitter=null,tiefer=()=>0;const hy=(x,z)=>gy(x,z)-tiefer(x,z);const zelle=(L,v)=>{let a=0,b=L.length-1;while(b-a>1){const m=(a+b)>>1;if(L[m]<=v)a=m;else b=m}return a};
+  const boden=(x,z)=>{if(!gitter)return hy(x,z);const {xs,zs,N}=gitter,i=zelle(xs,x),j=zelle(zs,z);let x0=xs[i],x1=xs[i+1],z0=zs[j],z1=zs[j+1];const n=N?N[j*(xs.length-1)+i]:1;if(n>1){const p=(x1-x0)/n,q=(z1-z0)/n;x0+=p*clamp(Math.floor((x-x0)/p),0,n-1);z0+=q*clamp(Math.floor((z-z0)/q),0,n-1);x1=x0+p;z1=z0+q}const u=(x-x0)/(x1-x0),w=(z-z0)/(z1-z0),a=hy(x0,z0),c=hy(x1,z1);if(w>=u){const b=hy(x0,z1);return a+w*(b-a)+u*(c-b)}const d=hy(x1,z0);return a+u*(d-a)+w*(c-d)};
   // Zerlegt eine Strecke an den Gitterlinien, liefert Abstände vom Anfang
   const teile=(ax,az,bx,bz,l)=>{const o=[0],q=Math.abs(bx-ax)>Math.abs(bz-az),a=q?ax:az,b=q?bx:bz;if(gitter)for(const v of q?gitter.xs:gitter.zs){const t=(v-a)/(b-a);if(t*l>.4&&t*l<l-.4)o.push(t*l)}o.push(l);return o.sort((m,n)=>m-n)};
   const wand=wandbau({acc,quad,boden,teile,rgb,shade,place});
-  function gelaende(xs,zs,fein,ton,weg=()=>false){gitter={xs,zs};const nx=xs.length-1,nz=zs.length-1,N=new Uint8Array(nx*nz),at2=(i,j)=>i<0||j<0||i>=nx||j>=nz?99:N[j*nx+i];
-    for(let j=0;j<nz;j++)for(let i=0;i<nx;i++)N[j*nx+i]=weg(xs[i],xs[i+1],zs[j],zs[j+1])?0:fein(xs[i],xs[i+1],zs[j],zs[j+1]);
+  // Weiche Fläche aus einem Raster: ort(i,j) liefert die Ecke, farbe(x,z,n,i,j) ihre Farbe. hoehe = Fläche, an der sich die Richtung ausrichtet
+  const richtung=(x,z,f=gy,e=1.4)=>W(f(x-e,z)-f(x+e,z),2*e,f(x,z-e)-f(x,z+e)).normalize();
+  function decke(ni,nj,ort,farbe,t='s',hoehe=gy,weg=()=>false){const P=[];for(let j=0;j<=nj;j++)for(let i=0;i<=ni;i++){const p=ort(i,j),n=richtung(p.x,p.z,hoehe);P.push([p,n,farbe(p.x,p.z,n,i,j)])}
+    for(let j=0;j<nj;j++)for(let i=0;i<ni;i++){const a=P[j*(ni+1)+i],b=P[(j+1)*(ni+1)+i],c=P[(j+1)*(ni+1)+i+1],d=P[j*(ni+1)+i+1],xm=(a[0].x+c[0].x)/2,zm=(a[0].z+c[0].z)/2;if(weg(xm,zm,i,j))continue;const A=acc(xm,zm,t);A.weich(a[0],b[0],c[0],a[1],b[1],c[1],a[2],b[2],c[2]);A.weich(a[0],c[0],d[0],a[1],c[1],d[1],a[2],c[2],d[2])}}
+  function gelaende(xs,zs,fein,ton,weg=()=>false,wie={}){tiefer=wie.tiefer||tiefer;gitter={xs,zs};const nx=xs.length-1,nz=zs.length-1,N=new Uint8Array(nx*nz),at2=(i,j)=>i<0||j<0||i>=nx||j>=nz?99:N[j*nx+i];
+    for(let j=0;j<nz;j++)for(let i=0;i<nx;i++)N[j*nx+i]=weg(xs[i],xs[i+1],zs[j],zs[j+1])?0:fein(xs[i],xs[i+1],zs[j],zs[j+1]);gitter.N=N;const EN=new Map,ecke=(x,z)=>{const k=Math.round(x*50)*1e6+Math.round(z*50);let e=EN.get(k);if(!e){const n=richtung(x,z);EN.set(k,e=[n,wie.glatt(x,z,n)])}return e};
     for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const n=N[j*nx+i];if(!n)continue;const x0=xs[i],x1=xs[i+1],z0=zs[j],z1=zs[j+1],[l,r,o,u]=[at2(i-1,j),at2(i+1,j),at2(i,j-1),at2(i,j+1)];
       const H=(a,b)=>{const x=lerp(x0,x1,a),z=lerp(z0,z1,b),kante=(m,t,f)=>{const q=Math.min(m-1,Math.floor(t*m+1e-6));return lerp(f(q/m),f((q+1)/m),t*m-q)};let y;
-        if(a===0&&l&&l<n)y=kante(l,b,t=>gy(x0,lerp(z0,z1,t)));else if(a===1&&r&&r<n)y=kante(r,b,t=>gy(x1,lerp(z0,z1,t)));else if(b===0&&o&&o<n)y=kante(o,a,t=>gy(lerp(x0,x1,t),z0));else if(b===1&&u&&u<n)y=kante(u,a,t=>gy(lerp(x0,x1,t),z1));else y=gy(x,z);return W(x,y,z)};
-      for(let q=0;q<n;q++)for(let w=0;w<n;w++){const xm=lerp(x0,x1,(w+.5)/n),zm=lerp(z0,z1,(q+.5)/n);quad(acc(xm,zm),H(w/n,q/n),H(w/n,(q+1)/n),H((w+1)/n,(q+1)/n),H((w+1)/n,q/n),ton(xm,zm))}}}
+        if(a===0&&l&&l<n)y=kante(l,b,t=>hy(x0,lerp(z0,z1,t)));else if(a===1&&r&&r<n)y=kante(r,b,t=>hy(x1,lerp(z0,z1,t)));else if(b===0&&o&&o<n)y=kante(o,a,t=>hy(lerp(x0,x1,t),z0));else if(b===1&&u&&u<n)y=kante(u,a,t=>hy(lerp(x0,x1,t),z1));else y=hy(x,z);return W(x,y,z)};
+      for(let q=0;q<n;q++)for(let w=0;w<n;w++){const xm=lerp(x0,x1,(w+.5)/n),zm=lerp(z0,z1,(q+.5)/n);if(wie.glatt){const E=[H(w/n,q/n),H(w/n,(q+1)/n),H((w+1)/n,(q+1)/n),H((w+1)/n,q/n)],F=E.map(e=>ecke(e.x,e.z)),A=acc(xm,zm);A.weich(E[0],E[1],E[2],F[0][0],F[1][0],F[2][0],F[0][1],F[1][1],F[2][1]);A.weich(E[0],E[2],E[3],F[0][0],F[2][0],F[3][0],F[0][1],F[2][1],F[3][1]);continue}quad(acc(xm,zm),H(w/n,q/n),H(w/n,(q+1)/n),H((w+1)/n,(q+1)/n),H((w+1)/n,q/n),ton(xm,zm))}}}
   // Langes in Stücke teilen, damit es in die richtigen Kacheln kommt und Tempo zeigt
   const stueck=(a,b,l,fn)=>{const n=Math.max(1,Math.round((b-a)/l));for(let i=0;i<n;i++)fn(a+(b-a)*i/n,a+(b-a)*(i+1)/n,i)};
   const PAL=['#e9c48a','#d98f6a','#c9694f','#e8d9b8','#8fa9a0','#b98aa0','#d8a25c','#a9b98a','#cf7f7a'],ROOF=['#8f3f30','#7a4a3a','#5b4a58','#a0523a'],LIT=['#ffe39c','#ffe39c','#5a5068','#6a5f78'];
@@ -79,7 +84,7 @@ export function bauen(K,bild0,licht){
     board('Zuhause',X-.68,Y+1.9,Z+9.4,1.12,.42,'#fff6e6','#2a1c2b',EAST);board('365',X-1.76,Y+1.42,Z-8.2,.4,.26,'#3f8f86','#fff6e6',EAST)};
   for(const o of S.ROUND)if(o.k==='kuebel'){const f=place(o.x,o.z);f('taper',[0,.4,0],[1.3,.84,1.3],'#b9aca0',[Math.PI,0,0]);f('cyl',[0,.8,0],[1.36,.12,1.36],'#cfc3b6');for(let i=0;i<9;i++)f('ball',[Math.cos(i*.7)*.4,.95+i%2*.1,Math.sin(i*.7)*.4],[.36,.32,.36],['#5d8a5a','#f06a8a','#f3c23c'][i%3])}
   const post=(x,z,L)=>{const f=place(x,z),y=gy(x,z);f('cyl',[0,2.2,0],[.2,4.4,.2],'#5b3a26');L.forEach(([t,c],i)=>{board(t,x-.16,y+4.1-i*.72,z,4.4,.62,c||'#f3c23c',c?'#fff6e6':'#2a1c2b',EAST);f('box',[0,4.1-i*.72,0],[.12,.62,4.4],'#c08d1c')})};
-  const B={S,K,T,boden,teile,wand,V,mat4,base,R,W,acc,place,flat,board,quad,gy,shade,pick,house,PAL,DRAW,GOODS,human,EAST,WEST,FLAT,LAY,post,ramps,rund,kasten,einfahrt,gelaende,stueck,rgb,scene,rng,lerp,clamp};
+  const B={S,K,T,boden,teile,wand,V,mat4,base,R,W,acc,place,flat,board,quad,gy,shade,pick,house,PAL,DRAW,GOODS,human,EAST,WEST,FLAT,LAY,post,ramps,rund,kasten,einfahrt,gelaende,decke,richtung,stueck,rgb,scene,rng,lerp,clamp};
   const bild=bild0.bild(B);
   for(const q of S.PAD){if(q.hoch)continue;const n=q.r?3:Math.floor((q.x1-q.x0)/2.6),cxx=q.r?q.x:(q.x0+q.x1)/2,czz=q.r?q.z:(q.z0+q.z1)/2,wd=q.r?3.2:(q.z1-q.z0)/2-.4;for(let i=0;i<n;i++){const t=(i-(n-1)/2)*2.6,P=(a,b)=>{const x=cxx+q.dx*(t+a)-q.dz*b,z=czz+q.dz*(t+a)+q.dx*b;return W(x,LOOK.hang?S.floor(x,z,(q.y??gy(cxx,czz))+2)+.09:S.floor(x,z,LOOK.padY??12)+.1,z)};for(const m of[-1,1])quad(acc(cxx,czz,1),P(1,0),P(.1,0),P(-1.4,m*wd),P(-.5,m*wd),LOOK.pad||'#ffb02e')}}
   const tiles=[];for(const k in chunks){const e=k.at(-1),m=chunks[k].mesh(e==='g'?glow:e==='s'||e==='d'?solid:e==='k'?DUNKEL:glas(e,rng)),[a,b]=k.split(',').map(parseFloat);m.userData.at=[(a+.5)*KA,(b+.5)*KA];m.userData.weit=e==='d'||e==='k'?250:sight; // Kleinteile (d) sieht man nur aus der Nähe

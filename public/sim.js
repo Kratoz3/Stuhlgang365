@@ -26,30 +26,34 @@ export function loop(pts,v,off=0){const L=[];let sum=0;pts.forEach((p,i)=>{const
 export const mover=(k,at,h,c,r,pts=null)=>{const reach=Math.max(...c.map(Math.abs))+r+2,X=pts?.map(q=>q[0]),Z=pts?.map(q=>q[1]);
   // Rechteck, in dem er unterwegs ist: wer weit weg ist, muss ihn nicht ausrechnen
   return{k,at,h,c,r,reach,hang:false,x0:X?Math.min(...X)-reach:-1e9,x1:X?Math.max(...X)+reach:1e9,z0:Z?Math.min(...Z)-reach:-1e9,z1:Z?Math.max(...Z)+reach:1e9}};
-export const NORMAL={thrust:16,jet:10,push:8,cruise:8.5,vmax:36,pad:35,kick:26,slope:.35,side:0,turn:[1.3,2.3,9],hard:13.5,down:2.1,use:26,regen:22,bend:15,climb:0,wind:0,druck:0,tief:-18,sprung:10.2,kante:0};
+export const NORMAL={thrust:16,jet:10,push:8,cruise:8.5,vmax:36,pad:35,kick:26,slope:.35,side:0,turn:[1.3,2.3,9],hard:13.5,down:2.1,use:26,regen:22,bend:15,climb:0,wind:0,druck:0,tief:-18,sprung:10.2,kante:0,g:1};
 
 /* ---------- Die aktive Karte ---------- */
 // Gibt es für die Ansicht: Karte, Start, Ziel, Hindernisse, Orte …
-export let M,START,HOME,SOLID,RAMP,ROUND,PROP,CAN,PAD,PLACE,IDS,CARS,DRAG,GRIP,ABSPRUNG,PHYS,WATER,CPS,ground,soil,edge,place,area;
+export let GF=G; // Schwerkraft beim Fallen: PHYS.g=.6 heißt 60 %, alles fliegt weiter und höher. Hänge ziehen wie immer
+export let M,START,HOME,SOLID,RAMP,ROUND,PROP,CAN,PAD,DREH,PLACE,IDS,CARS,DRAG,GRIP,ABSPRUNG,PHYS,WATER,CPS,ground,soil,edge,place,area;
 // Fahrtempo: 0.8 = man fährt überall genau 80 % so schnell, wie die Karten es angeben. Schwerkraft, Absprung, Flips und Lenkgefühl bleiben gleich.
 // Achtung: Wer das ändert, muss alle Karten neu einfahren (npm run karte <id>) und FASSUNG in karten.js hochzählen, alte Läufe passen dann nicht mehr
 export const FAHRT=.8;
 const drosseln=P=>{const o={...P,turn:[P.turn[0],P.turn[1],P.turn[2]*FAHRT],wind:P.wind/FAHRT};for(const k of['thrust','jet','push','cruise','vmax','pad','kick','slope','side','hard','bend'])o[k]=P[k]*FAHRT;return o};
-export function use(m){M=m;({START,HOME,SOLID,RAMP,ROUND,PROP,CAN,PAD,PLACE,CARS,ground,soil,edge,place,area}=m);DRAG=Object.fromEntries(Object.entries(m.DRAG).map(([k,v])=>[k,v/FAHRT]));GRIP=m.GRIP||{};PHYS=drosseln({...NORMAL,...m.PHYS});WATER=m.WATER??-99;CPS=m.CPS||[];ABSPRUNG=m.ABSPRUNG||{};IDS=Object.keys(PLACE);gitter()}
+export function use(m){M=m;({START,HOME,SOLID,RAMP,ROUND,PROP,CAN,PAD,PLACE,CARS,ground,soil,edge,place,area}=m);DRAG=Object.fromEntries(Object.entries(m.DRAG).map(([k,v])=>[k,v/FAHRT]));GRIP=m.GRIP||{};PHYS=drosseln({...NORMAL,...m.PHYS});GF=G*PHYS.g;WATER=m.WATER??-99;CPS=m.CPS||[];DREH=m.DREH||[];ABSPRUNG=m.ABSPRUNG||{};IDS=Object.keys(PLACE);gitter()}
 const surf=rampY;
 // Nachschlagegitter: zu jedem Feld von 14 Metern alles, was dort im Weg sein kann. Hält auch große Karten mit tausend Häusern schnell
-const FELD=14,LEER={s:[],r:[],o:[],c:[],p:[],d:[]},FERTIG=new WeakMap;let NAH=new Map;
+const FELD=14,LEER={s:[],r:[],o:[],c:[],p:[],d:[],q:[]},FERTIG=new WeakMap;let NAH=new Map;
 export const nah=(x,z)=>NAH.get(Math.floor(x/FELD)*4096+Math.floor(z/FELD))||LEER;
-function gitter(){if(FERTIG.has(M)){NAH=FERTIG.get(M);return}FERTIG.set(M,NAH=new Map);const put=(k,q,x0,x1,z0,z1)=>{for(let a=Math.floor(x0/FELD);a<=Math.floor(x1/FELD);a++)for(let b=Math.floor(z0/FELD);b<=Math.floor(z1/FELD);b++){const i=a*4096+b;let g=NAH.get(i);if(!g)NAH.set(i,g={s:[],r:[],o:[],c:[],p:[],d:[]});g[k].push(q)}},rund=(k,q,x,z,r)=>put(k,q,x-r,x+r,z-r,z+r);
-  for(const b of SOLID)put('s',b,b.x0-2,b.x1+2,b.z0-2,b.z1+2);for(const b of RAMP)put('r',b,b.x0-2,b.x1+2,b.z0-2,b.z1+2);for(const c of ROUND)rund('o',c,c.x,c.z,c.r+2);
+function gitter(){if(FERTIG.has(M)){NAH=FERTIG.get(M);return}FERTIG.set(M,NAH=new Map);const put=(k,q,x0,x1,z0,z1)=>{for(let a=Math.floor(x0/FELD);a<=Math.floor(x1/FELD);a++)for(let b=Math.floor(z0/FELD);b<=Math.floor(z1/FELD);b++){const i=a*4096+b;let g=NAH.get(i);if(!g)NAH.set(i,g={s:[],r:[],o:[],c:[],p:[],d:[],q:[]});g[k].push(q)}},rund=(k,q,x,z,r)=>put(k,q,x-r,x+r,z-r,z+r);
+  for(const b of SOLID)put('s',b,b.x0-2,b.x1+2,b.z0-2,b.z1+2);for(const b of RAMP)put('r',b,b.x0-2,b.x1+2,b.z0-2,b.z1+2);for(const c of ROUND)rund('o',c,c.x,c.z,c.r+2);for(const q of DREH){q.co=cos(q.w);q.si=sin(q.w);rund('q',q,q.x,q.z,Math.sqrt(q.hx*q.hx+q.hz*q.hz)+2)}
   CAN.forEach((c,i)=>rund('c',i,c.x,c.z,2));PROP.forEach((o,i)=>rund('p',i,o.x,o.z,2));for(const d of PAD)if(d.r)rund('d',d,d.x,d.z,d.r+1);else put('d',d,d.x0,d.x1,d.z0,d.z1)}
 
+// Gedrehte Kästen (DREH): Mitte x,z, halbe Maße hx,hz, Winkel w wie beim Zeichnen, Traufe y1, Satteldach mit First längs, g Meter höher
+export const drehOrt=(q,x,z)=>{const dx=x-q.x,dz=z-q.z;return[dx*q.co-dz*q.si,dx*q.si+dz*q.co]},drehY=(q,lz)=>q.y1+(q.g||0)*(1-Math.min(1,Math.abs(lz)/q.hz));
 /* ---------- Fahrphysik ---------- */
 export const newRun=()=>({x:START.x,z:START.z,y:START.y,h:START.h,w:0,vx:8*FAHRT*sin(START.h),vz:8*FAHRT*cos(START.h),vy:0,t:0,n:0,pr:100,empty:false,fire:false,air:false,brake:false,wet:false,down:0,lean:0,tr:null,tb:0,rw:0,la:-1,jb:0,ab:0,js:false,combo:[],tricks:0,crashes:0,got:new Set,gone:new Set,ways:new Set,cp:0,cpt:[],zu:0,zone:'',safe:[],st:0,rec:[],rt:0,log:[],end:null,ev:[],hit:null,pad:0,quiet:false});
 export const speed=p=>Math.sqrt(p.vx*p.vx+p.vz*p.vz);
 export function floor(x,z,y){let f=ground(x,z);const N=nah(x,z);
   for(const b of N.s)if(b.y1<=y+.45&&b.y1>f&&x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1)f=b.y1;
-  for(const r of N.r)if(x>r.x0&&x<r.x1&&z>r.z0&&z<r.z1){const s=surf(r,x,z);if(s<=y+.45&&s>f)f=s}return f}
+  for(const r of N.r)if(x>r.x0&&x<r.x1&&z>r.z0&&z<r.z1){const s=surf(r,x,z);if(s<=y+.45&&s>f)f=s}
+  for(const q of N.q){const [a,b]=drehOrt(q,x,z);if(a>-q.hx&&a<q.hx&&b>-q.hz&&b<q.hz){const s=drehY(q,b);if(s<=y+.45&&s>f)f=s}}return f}
 const R0=.62;
 // Aufprall: n zeigt vom Hindernis weg
 function bounce(p,nx,nz,pen,what,ux=0,uz=0){p.x+=nx*pen;p.z+=nz*pen;const vn=(p.vx-ux)*nx+(p.vz-uz)*nz;if(vn>=0)return;const hit=-vn;
@@ -62,11 +66,12 @@ function bounce(p,nx,nz,pen,what,ux=0,uz=0){p.x+=nx*pen;p.z+=nz*pen;const vn=(p.
 export const unten=(b,x,z)=>b.dick===undefined?b.y0??-9:rampY(b,x,z)-b.dick;
 function kopf(p,b){if(!PHYS.decke||p.x<=b.x0||p.x>=b.x1||p.z<=b.z0||p.z>=b.z1)return false;const u=unten(b,p.x,p.z);if(!(u>0)||p.y>=u-.3||p.y+1.5<=u||u-floor(p.x,p.z,p.y)<2)return false;p.y=u-1.5;p.vy=Math.min(0,p.vy);return true}
 /* Sturz: Der Fahrer fliegt ohne Stuhl weiter. Gerechnet wird nur ein Punkt, damit Spiel und Server gleich entscheiden, ob er so ins Ziel fliegt */
-function abwurf(p,o){const top=o.x0!==undefined?(o.y1??rampY(o,clamp(p.x,o.x0,o.x1),clamp(p.z,o.z0,o.z1))):o.h!==undefined&&o.x!==undefined?o.h+(o.y??ground(o.x,o.z)):p.y+1.5,rund=o.r!==undefined&&o.x!==undefined,f=top-p.y<1.6?.7:rund?.6:.42;
+function abwurf(p,o){const top=o.hx!==undefined?drehY(o,clamp(drehOrt(o,p.x,p.z)[1],-o.hz,o.hz)):o.x0!==undefined?(o.y1??rampY(o,clamp(p.x,o.x0,o.x1),clamp(p.z,o.z0,o.z1))):o.h!==undefined&&o.x!==undefined?o.h+(o.y??ground(o.x,o.z)):p.y+1.5,rund=o.r!==undefined&&o.x!==undefined,f=top-p.y<1.6?.7:rund?.6:.42;
   return{x:p.x,y:p.y+.5,z:p.z,vx:p.vx*f,vy:Math.max(0,Math.min(6,p.vy))+(top-p.y<1.6?6:7),vz:p.vz*f,o}}
-function fliegen(p){const w=p.wurf,x0=w.x,z0=w.z;w.vy-=G*DT;w.x+=w.vx*DT;w.z+=w.vz*DT;w.y+=w.vy*DT;const N=nah(w.x,w.z);
+function fliegen(p){const w=p.wurf,x0=w.x,z0=w.z;w.vy-=GF*DT;w.x+=w.vx*DT;w.z+=w.vz*DT;w.y+=w.vy*DT;const N=nah(w.x,w.z);
   const wand=(b,top)=>{if(b===w.o&&top-w.y<1.6||w.x<=b.x0||w.x>=b.x1||w.z<=b.z0||w.z>=b.z1||w.y>=top||w.y+.6<=unten(b,w.x,w.z))return;if(top-w.y<.9){w.y=top;return}if(x0<=b.x0||x0>=b.x1){w.x=x0;w.vx*=-.25}else{w.z=z0;w.vz*=-.25}};
   for(const b of N.s)wand(b,b.y1);for(const r of N.r)wand(r,rampY(r,clamp(w.x,r.x0,r.x1),clamp(w.z,r.z0,r.z1)));
+  for(const q of N.q){const [a,b]=drehOrt(q,w.x,w.z);if(a<=-q.hx||a>=q.hx||b<=-q.hz||b>=q.hz)continue;const top=drehY(q,b);if(q===w.o&&top-w.y<1.6||w.y>=top)continue;if(top-w.y<.9){w.y=top;continue}w.x=x0;w.z=z0;w.vx*=-.25;w.vz*=-.25}
   const f=floor(w.x,w.z,w.y+.3);if(w.y<=f){w.y=f;w.vy=w.vy<-4?-w.vy*.34:0;const v=Math.sqrt(w.vx*w.vx+w.vz*w.vz),k=v>0?Math.max(0,v-13*DT)/v:0;w.vx*=k;w.vz*=k}
   const e=edge(w.x,w.z);if(e){w.x=x0;w.z=z0;w.vx=w.vz=0}
   if(p.cp>=CPS.length&&w.x>HOME.gate&&w.x<HOME.gate+10&&Math.abs(w.z-(HOME.z||0))<HOME.w+1.3){Object.assign(p,{x:w.x,y:w.y,z:w.z,vx:w.vx,vy:w.vy,vz:w.vz,down:0,flug:true,end:'done'});p.ev.push('done');return true}
@@ -104,6 +109,10 @@ export function step(p,steer,fire,brake,trick){
     else{const e=[p.x-b.x0,b.x1-p.x,p.z-b.z0,b.z1-p.z],m=Math.min(...e),i=e.indexOf(m);bounce(p,i===0?-1:i===1?1:0,i===2?-1:i===3?1:0,m+R0,b)}};
   for(const b of N.s){if(p.x<b.x0-1||p.x>b.x1+1||p.z<b.z0-1||p.z>b.z1+1||kopf(p,b))continue;side(b,b.y1);if(p.down>0)return;if(b.y0>0&&p.y<b.y0&&p.y+1.5>b.y0&&p.x>b.x0&&p.x<b.x1&&p.z>b.z0&&p.z<b.z1){p.y=b.y0-1.5;p.vy=Math.min(0,p.vy)}}
   for(const r of N.r){if(p.x<r.x0-1||p.x>r.x1+1||p.z<r.z0-1||p.z>r.z1+1||kopf(p,r))continue;side(r,surf(r,clamp(p.x,r.x0,r.x1),clamp(p.z,r.z0,r.z1)));if(p.down>0)return}
+  for(const q of N.q){const [a,b]=drehOrt(q,p.x,p.z),na=clamp(a,-q.hx,q.hx),nb=clamp(b,-q.hz,q.hz),da=a-na,db=b-nb,d2=da*da+db*db,y1=drehY(q,nb);if(d2>=R0*R0||p.y>=y1-.45)continue;
+    let ka,kb,pen;if(d2>1e-9){const d=Math.sqrt(d2);ka=da/d;kb=db/d;pen=R0-d}else{const e=[a+q.hx,q.hx-a,b+q.hz,q.hz-b],m=Math.min(...e),i=e.indexOf(m);ka=i===0?-1:i===1?1:0;kb=i===2?-1:i===3?1:0;pen=m+R0}
+    const nx=ka*q.co+kb*q.si,nz=-ka*q.si+kb*q.co;if(PHYS.kante&&p.vy>-10&&p.y>y1-(p.air?PHYS.kante:.75)&&p.vx*nx+p.vz*nz<=0){if(p.y<y1-.5)p.ev.push('kante');p.y=y1+.02;p.vy=Math.max(p.vy,1.5);p.air=true;p.vx*=.95;p.vz*=.95;continue}
+    bounce(p,nx,nz,pen,q);if(p.down>0)return}
   for(const c of N.o){const dx=p.x-c.x,dz=p.z-c.z,r=c.r+R0,d2=dx*dx+dz*dz;if(d2<r*r&&p.y<c.h+(c.y??ground(c.x,c.z))-.4&&(c.y===undefined||p.y+1.5>c.y)){const d=Math.sqrt(d2)||1;bounce(p,dx/d,dz/d,r-d,c);if(p.down>0)return}}
   for(const c of CARS){if(p.x<c.x0||p.x>c.x1||p.z<c.z0||p.z>c.z1)continue;const k=c.at(p.t);if(Math.abs(p.x-k.x)>c.reach||Math.abs(p.z-k.z)>c.reach)continue;const ky=c.hang?ground(k.x,k.z):k.y||0;if(p.y>ky+c.h-.3||p.y+1.5<ky)continue;for(const o of c.c){const dx=p.x-k.x-k.dx*o,dz=p.z-k.z-k.dz*o,r=c.r+R0,d2=dx*dx+dz*dz;if(d2<r*r){const d=Math.sqrt(d2)||1;bounce(p,dx/d,dz/d,r-d,c,k.vx,k.vz);if(p.down>0)return;break}}}
   /* Stadtrand */
@@ -111,8 +120,8 @@ export function step(p,steer,fire,brake,trick){
   for(const i of N.p){const o=PROP[i];if(p.gone.has(i))continue;const dx=p.x-o.x,dz=p.z-o.z,r=o.r+R0;if(dx*dx+dz*dz<r*r&&Math.abs(p.y-(o.y??ground(o.x,o.z)))<1.2){p.gone.add(i);p.vx*=1-o.m;p.vz*=1-o.m;p.ev.push('prop:'+i)}}
   /* Höhe wie im Tagesrennen: Schwung mitnehmen, an Kanten abheben */
   const f=floor(p.x,p.z,p.y);
-  if(p.air){p.vy-=G*DT;p.y+=p.vy*DT;if(p.y<=f){p.y=f;p.air=false;const h=PHYS.druck?hang(p):0;land(p,h);p.vy=h}}
-  else{const yb=p.y+(p.vy-(G+PHYS.druck)*DT)*DT;if(yb>f+.015){p.air=true;p.vy-=G*DT;p.y=PHYS.druck?p.y+p.vy*DT:yb}else if(f>p.y+.09){p.y+=Math.max(.08,(f-p.y)*PHYS.climb);p.vy=clamp(lerp(p.vy,9.6,.5),PHYS.tief,11)}else{p.vy=clamp(lerp(p.vy,(f-p.y)/DT,.5),PHYS.tief,11);p.y=f}}
+  if(p.air){p.vy-=GF*DT;p.y+=p.vy*DT;if(p.y<=f){p.y=f;p.air=false;const h=PHYS.druck?hang(p):0;land(p,h);p.vy=h}}
+  else{const yb=p.y+(p.vy-(GF+PHYS.druck)*DT)*DT;if(yb>f+.015){p.air=true;p.vy-=GF*DT;p.y=PHYS.druck?p.y+p.vy*DT:yb}else if(f>p.y+.09){p.y+=Math.max(.08,(f-p.y)*PHYS.climb);p.vy=clamp(lerp(p.vy,9.6,.5),PHYS.tief,11)}else{p.vy=clamp(lerp(p.vy,(f-p.y)/DT,.5),PHYS.tief,11);p.y=f}}
   if(p.wet&&!p.was){p.ev.push('splash')}p.was=p.wet;
   /* Tricks */
   // Ein Knopf für beides: am Boden springen, in der Luft drehen. Kurz vor der Landung gedrückt, wird es der nächste Sprung
@@ -129,7 +138,7 @@ export function step(p,steer,fire,brake,trick){
   if(!p.air&&p.pad<=0)for(const d of N.d)if((d.y===undefined||Math.abs(p.y-d.y)<1.2)&&(d.r?(p.x-d.x)**2+(p.z-d.z)**2<d.r*d.r&&(d.hoch||fx*d.dx+fz*d.dz>.4):p.x>d.x0&&p.x<d.x1&&p.z>d.z0&&p.z<d.z1&&fx>.4)){if(d.hoch){p.vy=d.hoch;p.air=p.js=true;p.ab=1;p.pad=.1;p.ev.push('feder');break}p.pad=.45;p.ev.push('pad');break}
   /* Orte */
   const w=place(p);if(w&&!p.ways.has(w)){p.ways.add(w);p.ev.push('way:'+w)}
-  p.st+=DT;if(p.st>.25&&!p.air&&!p.wet){p.st=0;if(!N.s.some(b=>p.y<b.y1-.45&&p.y+1.5>b.y0&&p.x>b.x0-1.6&&p.x<b.x1+1.6&&p.z>b.z0-1.6&&p.z<b.z1+1.6)&&!N.o.some(c=>(p.x-c.x)**2+(p.z-c.z)**2<(c.r+1.7)**2)){p.safe.push({x:p.x,z:p.z,y:p.y,h:p.h});if(p.safe.length>4)p.safe.shift()}}
+  p.st+=DT;if(p.st>.25&&!p.air&&!p.wet){p.st=0;if(!N.s.some(b=>p.y<b.y1-.45&&p.y+1.5>b.y0&&p.x>b.x0-1.6&&p.x<b.x1+1.6&&p.z>b.z0-1.6&&p.z<b.z1+1.6)&&!N.q.some(q=>p.y<q.y1-.45&&(p.x-q.x)**2+(p.z-q.z)**2<(q.hx+1.8)**2)&&!N.o.some(c=>(p.x-c.x)**2+(p.z-c.z)**2<(c.r+1.7)**2)){p.safe.push({x:p.x,z:p.z,y:p.y,h:p.h});if(p.safe.length>4)p.safe.shift()}}
   // Checkpoints: der Reihe nach, egal in welcher Höhe. Zu Hause geht die Tür erst auf, wenn alle geschafft sind
   if(p.cp<CPS.length){const c=CPS[p.cp];if((p.x-c.x)*(p.x-c.x)+(p.z-c.z)*(p.z-c.z)<c.r*c.r){p.cp++;p.cpt.push(p.t);p.ev.push('cp:'+p.cp)}}
   record(p);
