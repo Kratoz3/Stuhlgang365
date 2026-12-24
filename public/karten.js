@@ -1,9 +1,11 @@
 // Alle Karten des Tagesrennens. Spiel und Server benutzen dieselbe Liste. Neue Karte: hinten anfügen, siehe README
-export const KARTEN=[{id:'bergstadt',name:'Bergstadt'},{id:'stau',name:'Feierabendstau'},{id:'geschrumpft',name:'Geschrumpft'}];
+export const KARTEN=[{id:'bergstadt',name:'Bergstadt'},{id:'stau',name:'Feierabendstau'},{id:'geschrumpft',name:'Geschrumpft'},{id:'weihnacht',name:'Weihnachtsdorf'}];
 // Solange getestet wird, darf man jeden Tag jede Karte fahren, jede mit eigener Bestenliste. Danach auf false: dann zählt nur die Karte des Tages
 export const TESTPHASE=true;
 const nummer=n=>Math.round(Date.UTC(n/1e4|0,(n/100|0)%100-1,n%100)/864e5),START=nummer(20261223);
-export const mapOf=day=>{const n=KARTEN.length,i=(nummer(day)-START)%n;return KARTEN[(i+n)%n].id};
+// Feste Karten an besonderen Tagen
+const SONDER={20261224:'weihnacht',20261225:'weihnacht',20261226:'weihnacht'};
+export const mapOf=day=>{if(SONDER[day])return SONDER[day];const n=KARTEN.length,i=(nummer(day)-START)%n;return KARTEN[(i+n)%n].id};
 export const nameOf=id=>KARTEN.find(k=>k.id===id)?.name||'';
 // Welche Karte gilt? Ohne Wunsch oder bei einem Tippfehler die des Tages
 export const wahl=(wunsch,day)=>KARTEN.some(k=>k.id===wunsch)?wunsch:mapOf(day);

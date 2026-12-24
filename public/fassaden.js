@@ -7,19 +7,20 @@ const V=T.Vector3,ETAGE=3.3,ACHSE=3.1;
 /* ---------- Gemalte Flächen ---------- */
 // c = Farbe, m = Maske: weiß übernimmt die Hausfarbe, schwarz behält die gemalte Farbe
 const AUS={laden:[[0,512,300,270],[300,512,300,270],[600,512,300,270]],keller:[[904,512,100,60],[904,580,100,60]],lobby:[[904,650,120,130]],tuer:[0,1,2,3].map(i=>[i*140,784,140,240]),garage:[[560,784,230,240],[792,784,230,240]]};
-function malen(k,c,m,R){const w=c.canvas.width,r=(x,y,b,h,f,eigen=true)=>{c.fillStyle=f;c.fillRect(x,y,b,h);if(eigen){m.fillStyle='#000';m.fillRect(x,y,b,h)}},ton=(x,y,b,h,f)=>r(x,y,b,h,f,false);
-  c.fillStyle=m.fillStyle='#fff';c.fillRect(0,0,w,w);m.fillRect(0,0,w,w);
+let NACHT=0;export const abend=v=>{NACHT=v}; // Anteil der hellen Fenster auf Abendkarten, 0 = Tag
+function malen(k,c,m,R,e){const w=c.canvas.width,r=(x,y,b,h,f,eigen=true)=>{c.fillStyle=f;c.fillRect(x,y,b,h);if(eigen){m.fillStyle='#000';m.fillRect(x,y,b,h)}e.fillStyle='#000';e.fillRect(x,y,b,h)},ton=(x,y,b,h,f)=>r(x,y,b,h,f,false);
+  c.fillStyle=m.fillStyle='#fff';c.fillRect(0,0,w,w);m.fillRect(0,0,w,w);e.fillStyle='#000';e.fillRect(0,0,w,w);
   // Scheibe: oben spiegelt sich der Himmel, manche sind warm beleuchtet
-  const scheibe=(x,y,b,h,licht,vorhang)=>{const g=c.createLinearGradient(0,y,0,y+h);for(const [p,f] of licht?[[0,'#ffe9b8'],[1,'#f0b768']]:[[0,'#a9ccd6'],[.45,'#5f879b'],[1,'#36536a']])g.addColorStop(p,f);r(x,y,b,h,g);
+  const scheibe=(x,y,b,h,licht,vorhang)=>{const g=c.createLinearGradient(0,y,0,y+h);for(const [p,f] of licht?[[0,'#ffe9b8'],[1,'#f0b768']]:[[0,'#a9ccd6'],[.45,'#5f879b'],[1,'#36536a']])g.addColorStop(p,f);r(x,y,b,h,g);if(licht){e.fillStyle='#e8a050';e.fillRect(x,y,b,h)}
     if(!licht){c.fillStyle='rgba(255,255,255,.2)';c.beginPath();c.moveTo(x+b*.55,y);c.lineTo(x+b*.9,y);c.lineTo(x+b*.35,y+h);c.lineTo(x,y+h);c.closePath();c.save();c.clip();c.fillRect(x,y,b,h);c.restore()}
     if(vorhang){c.fillStyle=licht?'rgba(255,250,235,.55)':'rgba(255,250,240,.5)';for(const s of[0,1]){c.beginPath();c.moveTo(x+s*b,y);c.lineTo(x+s*b+(s?-1:1)*b*.34,y);c.lineTo(x+s*b+(s?-1:1)*b*.16,y+h);c.lineTo(x+s*b,y+h);c.fill()}}
     c.fillStyle='rgba(35,25,50,.32)';c.fillRect(x,y,b,Math.min(6,h*.12))},W='#fffaf0';
   if(k==='h'){for(let i=0;i<4;i++)for(let j=0;j<4;j++){const x=i*128,y=j*128;ton(x,y,128,18,'#ffffff');ton(x,y+18,128,3,'#b9c3cb');scheibe(x+5,y+21,118,103,R()<.1,false);r(x+62,y+21,4,103,'#d5dfe4');ton(x,y+18,5,110,'#dfe6ea');ton(x+123,y+18,5,110,'#dfe6ea');ton(x,y+124,128,4,'#a9b4bd')}return}
   // Vier Fensterarten, je acht Fenster nebeneinander
-  for(let j=0;j<4;j++)for(let i=0;i<8;i++){const x=i*128,y=j*128,licht=R()<.15,vh=R()<.45,[b,h,o]=[[50,76,24],[46,74,24],[48,84,18],[88,70,28]][j],X=x+64-b/2,Y=y+o;
+  for(let j=0;j<4;j++)for(let i=0;i<8;i++){const x=i*128,y=j*128,licht=R()<(NACHT||.15),vh=R()<.45,[b,h,o]=[[50,76,24],[46,74,24],[48,84,18],[88,70,28]][j],X=x+64-b/2,Y=y+o;
     ton(x,y+124,128,4,'#e3dcd6');ton(X+4,Y+4,b+7,h+10,'#ded4d6');
     if(j===1)for(const s of[-1,1]){const lx=s<0?X-24:X+b+6;ton(lx,Y-2,18,h+4,'#a79ca6');for(let q=0;q<9;q++)ton(lx+3,Y+3+q*8,12,4,'#8d828f')}
-    if(j===2){c.fillStyle=W;m.fillStyle='#000';for(const q of[c,m]){q.beginPath();q.arc(x+64,Y+b/2,b/2+6,Math.PI,0);q.fill()}r(X-6,Y+b/2,b+12,h-b/2,W);for(const q of[c]){q.save();q.beginPath();q.arc(x+64,Y+b/2,b/2,Math.PI,0);q.lineTo(X+b,Y+h);q.lineTo(X,Y+h);q.closePath();q.clip()}scheibe(X,Y,b,h,licht,vh);c.restore();r(x+62,Y,4,h,W);r(X,Y+b/2+2,b,4,W)}
+    if(j===2){c.fillStyle=W;m.fillStyle='#000';for(const q of[c,m]){q.beginPath();q.arc(x+64,Y+b/2,b/2+6,Math.PI,0);q.fill()}r(X-6,Y+b/2,b+12,h-b/2,W);for(const q of[c,e]){q.save();q.beginPath();q.arc(x+64,Y+b/2,b/2,Math.PI,0);q.lineTo(X+b,Y+h);q.lineTo(X,Y+h);q.closePath();q.clip()}scheibe(X,Y,b,h,licht,vh);c.restore();e.restore();r(x+62,Y,4,h,W);r(X,Y+b/2+2,b,4,W)}
     else{r(X-6,Y-6,b+12,h+12,W);scheibe(X,Y,b,h,licht,vh);if(j===3)for(const q of[1,2])r(X+b*q/3-2,Y,4,h,W);else r(x+62,Y,4,h,W);r(X,Y+h*(j===3?.36:.34),b,4,W);if(j===1)r(X,Y+h*.67,b,3,W)}
     r(X-11,Y+h+4,b+22,7,'#efe6d8');ton(X-9,Y+h+11,b+18,4,'#cfc4c8');
     if(j===2&&i%2===0||j===0&&i%5===1){r(X-5,Y+h-6,b+10,11,'#8a5a3c');for(let q=0;q<9;q++){r(X-6+q*(b+4)/8,Y+h-13+(q%2)*3,8,8,'#5f9a58');if(q%2===0)r(X-4+q*(b+4)/8,Y+h-16,6,6,['#f06a7a','#fff6e6','#f3b53c'][(i+q)%3])}}}
@@ -31,8 +32,8 @@ function malen(k,c,m,R){const w=c.canvas.width,r=(x,y,b,h,f,eigen=true)=>{c.fill
   AUS.tuer.forEach(([x,y,b,h],i)=>{const f=['#a83322','#2f6f68','#7a4b32','#2a5a8a'][i],d=['#8a2818','#25574f','#603923','#214a72'][i];r(x,y,b,h,W);r(x+14,y+12,b-28,h-12,'#4a3a44');scheibe(x+18,y+16,b-36,32,i%2===0,false);r(x+18,y+54,b-36,h-54,f);for(const q of[0,1])for(const p of[0,1])r(x+28+p*44,y+66+q*84,34,68,d);r(x+b-36,y+140,7,14,'#f3c23c')});
   AUS.garage.forEach(([x,y,b,h],i)=>{r(x,y,b,h,W);const f=['#c9d3d2','#d8b48a'][i],d=['#aebbbb','#c39a6c'][i];r(x+12,y+12,b-24,h-12,f);for(let q=0;q<5;q++)r(x+12,y+12+q*46,b-24,4,d);for(let q=0;q<4;q++)scheibe(x+22+q*49,y+24,38,24,false,false)})}
 const TAFEL={f:1024,h:512},BILD={};
-export const glas=(k,zufall)=>BILD[k]||=(()=>{const n=TAFEL[k],[a,b]=[0,1].map(()=>{const c=document.createElement('canvas');c.width=c.height=n;return c});malen(k,a.getContext('2d'),b.getContext('2d'),zufall(k.charCodeAt(0)));
-  const [t,s]=[a,b].map(c=>{const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t});t.colorSpace=T.SRGBColorSpace;const M=new T.MeshLambertMaterial({map:t,vertexColors:true,side:T.DoubleSide});
+export const glas=(k,zufall)=>BILD[k]||=(()=>{const n=TAFEL[k],[a,b,h]=[0,1,2].map(()=>{const c=document.createElement('canvas');c.width=c.height=n;return c});malen(k,a.getContext('2d'),b.getContext('2d'),zufall(k.charCodeAt(0)),h.getContext('2d'));
+  const [t,s,l]=[a,b,h].map(c=>{const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t});t.colorSpace=l.colorSpace=T.SRGBColorSpace;const M=new T.MeshLambertMaterial({map:t,vertexColors:true,side:T.DoubleSide,...(NACHT?{emissiveMap:l,emissive:'#ffffff'}:{})});
   M.onBeforeCompile=q=>{q.uniforms.maske={value:s};q.fragmentShader=q.fragmentShader.replace('void main() {','uniform sampler2D maske;\nvoid main() {').replace('#include <color_fragment>','diffuseColor.rgb*=mix(vec3(1.),vColor,texture2D(maske,vMapUv).g);')};return M})();
 /* ---------- Netze ---------- */
 export class Fassade{constructor(){this.p=[];this.n=[];this.c=[];this.u=[]}

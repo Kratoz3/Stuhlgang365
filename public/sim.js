@@ -15,7 +15,7 @@ export const ramp=(x0,x1,z0,z1,a,b,d='x',k='rampe')=>({x0,x1,z0,z1,a,b,d,k});
 export const rampY=(r,x,z)=>r.a+(r.b-r.a)*(r.d==='x'?clamp((x-r.x0)/(r.x1-r.x0),0,1):clamp((z-r.z0)/(r.z1-r.z0),0,1));
 export const pick=(R,L)=>L[R()*L.length|0];
 // Kleinkram, der einfach wegfliegt. Masse bremst
-export const MASS={stand:.14,basket:.06,pallet:.2,cone:.03,bin:.08,cart2:.12,pyramid:.12,plant:.06,table:.12,scooter:.07,cement:.16,barrow:.12,customer:.1,dixi:.22,box:.1,trolley:.12,sofa:.18,zwerg:.05,koffer:.04,schild:.05,skier:.1,schneemann:.07,boss:.12,schlitten:.05,waesche:.04,lampe:.07,antenne:.04,taube:.02,dreieck:.02,stuhl:.04,grill:.08,kuh:.2,pfosten:.02,bake:.04,schranke:.03,dose:.02,mast:.07,klammer:.02,knuell:.03,zwecke:.03,radier:.05,bonbon:.03,wuerfel2:.05,fussel:.01,maus:.05,knopf:.03,figur:.04,domino:.03,tanne2:.05,steinchen:.03,staub:.01,kruemel:.04};
+export const MASS={stand:.14,basket:.06,pallet:.2,cone:.03,bin:.08,cart2:.12,pyramid:.12,plant:.06,table:.12,scooter:.07,cement:.16,barrow:.12,customer:.1,dixi:.22,box:.1,trolley:.12,sofa:.18,zwerg:.05,koffer:.04,schild:.05,skier:.1,schneemann:.07,boss:.12,schlitten:.05,waesche:.04,lampe:.07,antenne:.04,taube:.02,dreieck:.02,stuhl:.04,grill:.08,kuh:.2,pfosten:.02,bake:.04,schranke:.03,dose:.02,mast:.07,klammer:.02,knuell:.03,zwecke:.03,radier:.05,bonbon:.03,wuerfel2:.05,fussel:.01,maus:.05,knopf:.03,figur:.04,domino:.03,rentier:.1,zucker:.03,schneeball:.03,lebmann:.04,paeckchen:.03,skifahrer:.1,christbaum:.06,laternchen:.05,tanne2:.05,steinchen:.03,staub:.01,kruemel:.04};
 export const prop=(k,x,z,a=0,y)=>({k,x,z,r:['stand','pallet','table'].includes(k)?.85:.55,m:MASS[k],a,...(y===undefined?{}:{y})});
 // Rand als Rechteck mit runden Ecken
 export const frame=(x0,x1,z0,z1,r)=>(x,z)=>{const mx=(x0+x1)/2,mz=(z0+z1)/2,ax=(x1-x0)/2-r,az=(z1-z0)/2-r,dx=x-mx,dz=z-mz,qx=Math.abs(dx)-ax,qz=Math.abs(dz)-az;if(qx<=0&&qz<=0)return null;
@@ -30,12 +30,12 @@ export const NORMAL={thrust:16,jet:10,push:8,cruise:8.5,vmax:36,pad:35,kick:26,s
 
 /* ---------- Die aktive Karte ---------- */
 // Gibt es für die Ansicht: Karte, Start, Ziel, Hindernisse, Orte …
-export let M,START,HOME,SOLID,RAMP,ROUND,PROP,CAN,PAD,PLACE,IDS,CARS,DRAG,GRIP,PHYS,WATER,ground,soil,edge,place,area;
+export let M,START,HOME,SOLID,RAMP,ROUND,PROP,CAN,PAD,PLACE,IDS,CARS,DRAG,GRIP,ABSPRUNG,PHYS,WATER,CPS,ground,soil,edge,place,area;
 // Fahrtempo: 0.8 = man fährt überall genau 80 % so schnell, wie die Karten es angeben. Schwerkraft, Absprung, Flips und Lenkgefühl bleiben gleich.
 // Achtung: Wer das ändert, muss alle Karten neu einfahren (npm run karte <id>) und FASSUNG in karten.js hochzählen, alte Läufe passen dann nicht mehr
 export const FAHRT=.8;
 const drosseln=P=>{const o={...P,turn:[P.turn[0],P.turn[1],P.turn[2]*FAHRT],wind:P.wind/FAHRT};for(const k of['thrust','jet','push','cruise','vmax','pad','kick','slope','side','hard','bend'])o[k]=P[k]*FAHRT;return o};
-export function use(m){M=m;({START,HOME,SOLID,RAMP,ROUND,PROP,CAN,PAD,PLACE,CARS,ground,soil,edge,place,area}=m);DRAG=Object.fromEntries(Object.entries(m.DRAG).map(([k,v])=>[k,v/FAHRT]));GRIP=m.GRIP||{};PHYS=drosseln({...NORMAL,...m.PHYS});WATER=m.WATER??-99;IDS=Object.keys(PLACE);gitter()}
+export function use(m){M=m;({START,HOME,SOLID,RAMP,ROUND,PROP,CAN,PAD,PLACE,CARS,ground,soil,edge,place,area}=m);DRAG=Object.fromEntries(Object.entries(m.DRAG).map(([k,v])=>[k,v/FAHRT]));GRIP=m.GRIP||{};PHYS=drosseln({...NORMAL,...m.PHYS});WATER=m.WATER??-99;CPS=m.CPS||[];ABSPRUNG=m.ABSPRUNG||{};IDS=Object.keys(PLACE);gitter()}
 const surf=rampY;
 // Nachschlagegitter: zu jedem Feld von 14 Metern alles, was dort im Weg sein kann. Hält auch große Karten mit tausend Häusern schnell
 const FELD=14,LEER={s:[],r:[],o:[],c:[],p:[],d:[]},FERTIG=new WeakMap;let NAH=new Map;
@@ -45,7 +45,7 @@ function gitter(){if(FERTIG.has(M)){NAH=FERTIG.get(M);return}FERTIG.set(M,NAH=ne
   CAN.forEach((c,i)=>rund('c',i,c.x,c.z,2));PROP.forEach((o,i)=>rund('p',i,o.x,o.z,2));for(const d of PAD)if(d.r)rund('d',d,d.x,d.z,d.r+1);else put('d',d,d.x0,d.x1,d.z0,d.z1)}
 
 /* ---------- Fahrphysik ---------- */
-export const newRun=()=>({x:START.x,z:START.z,y:START.y,h:START.h,w:0,vx:8*FAHRT*sin(START.h),vz:8*FAHRT*cos(START.h),vy:0,t:0,n:0,pr:100,empty:false,fire:false,air:false,brake:false,wet:false,down:0,lean:0,tr:null,tb:0,rw:0,la:-1,jb:0,ab:0,js:false,combo:[],tricks:0,crashes:0,got:new Set,gone:new Set,ways:new Set,zone:'',safe:[],st:0,rec:[],rt:0,log:[],end:null,ev:[],hit:null,pad:0,quiet:false});
+export const newRun=()=>({x:START.x,z:START.z,y:START.y,h:START.h,w:0,vx:8*FAHRT*sin(START.h),vz:8*FAHRT*cos(START.h),vy:0,t:0,n:0,pr:100,empty:false,fire:false,air:false,brake:false,wet:false,down:0,lean:0,tr:null,tb:0,rw:0,la:-1,jb:0,ab:0,js:false,combo:[],tricks:0,crashes:0,got:new Set,gone:new Set,ways:new Set,cp:0,cpt:[],zu:0,zone:'',safe:[],st:0,rec:[],rt:0,log:[],end:null,ev:[],hit:null,pad:0,quiet:false});
 export const speed=p=>Math.sqrt(p.vx*p.vx+p.vz*p.vz);
 export function floor(x,z,y){let f=ground(x,z);const N=nah(x,z);
   for(const b of N.s)if(b.y1<=y+.45&&b.y1>f&&x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1)f=b.y1;
@@ -69,7 +69,7 @@ function fliegen(p){const w=p.wurf,x0=w.x,z0=w.z;w.vy-=G*DT;w.x+=w.vx*DT;w.z+=w.
   for(const b of N.s)wand(b,b.y1);for(const r of N.r)wand(r,rampY(r,clamp(w.x,r.x0,r.x1),clamp(w.z,r.z0,r.z1)));
   const f=floor(w.x,w.z,w.y+.3);if(w.y<=f){w.y=f;w.vy=w.vy<-4?-w.vy*.34:0;const v=Math.sqrt(w.vx*w.vx+w.vz*w.vz),k=v>0?Math.max(0,v-13*DT)/v:0;w.vx*=k;w.vz*=k}
   const e=edge(w.x,w.z);if(e){w.x=x0;w.z=z0;w.vx=w.vz=0}
-  if(w.x>HOME.gate&&w.x<HOME.gate+10&&Math.abs(w.z-(HOME.z||0))<HOME.w+1.3){Object.assign(p,{x:w.x,y:w.y,z:w.z,vx:w.vx,vy:w.vy,vz:w.vz,down:0,flug:true,end:'done'});p.ev.push('done');return true}
+  if(p.cp>=CPS.length&&w.x>HOME.gate&&w.x<HOME.gate+10&&Math.abs(w.z-(HOME.z||0))<HOME.w+1.3){Object.assign(p,{x:w.x,y:w.y,z:w.z,vx:w.vx,vy:w.vy,vz:w.vz,down:0,flug:true,end:'done'});p.ev.push('done');return true}
   // Kurz vor dem Tor darf er zu Ende rutschen, bevor er wieder aufsteht
   if(p.down<=DT&&w.vx>2.5&&w.x>HOME.gate-45&&w.x<HOME.gate)p.down=DT*2;return false}
 export function step(p,steer,fire,brake,trick){
@@ -118,7 +118,7 @@ export function step(p,steer,fire,brake,trick){
   // Ein Knopf für beides: am Boden springen, in der Luft drehen. Kurz vor der Landung gedrückt, wird es der nächste Sprung
   p.ab=p.air?p.ab+DT:0;if(!p.air)p.js=false;p.jb=Math.max(0,p.jb-DT);const boden=!p.air||p.ab<.15&&!p.js;
   if(trick&&boden)p.jb=.12;else if(trick&&!p.tr&&p.vy<0&&p.y-f<-p.vy*.16){p.jb=.2;trick=false}
-  if(p.jb>0&&boden){p.vy=Math.min(17,Math.max(p.vy,-7)+PHYS.sprung*(p.wet?.6:1));p.air=p.js=true;p.jb=p.tb=0;p.ab=1;trick=false;p.ev.push('sprung')}
+  if(p.jb>0&&boden){p.vy=Math.min(17,Math.max(p.vy,-7)+PHYS.sprung*(p.wet?.6:ABSPRUNG[p.soil]??1));p.air=p.js=true;p.jb=p.tb=0;p.ab=1;trick=false;p.ev.push('sprung')}
   if(trick)p.rw=brake?4:0; // Trick mit Bremse (runterziehen) dreht rückwärts
   p.tb=trick?.18:Math.max(0,p.tb-DT);
   if(p.air&&!p.tr&&p.tb>0){p.tb=0;const k=Math.abs(steer)>.3?Math.sign(steer):0;
@@ -130,8 +130,10 @@ export function step(p,steer,fire,brake,trick){
   /* Orte */
   const w=place(p);if(w&&!p.ways.has(w)){p.ways.add(w);p.ev.push('way:'+w)}
   p.st+=DT;if(p.st>.25&&!p.air&&!p.wet){p.st=0;if(!N.s.some(b=>p.y<b.y1-.45&&p.y+1.5>b.y0&&p.x>b.x0-1.6&&p.x<b.x1+1.6&&p.z>b.z0-1.6&&p.z<b.z1+1.6)&&!N.o.some(c=>(p.x-c.x)**2+(p.z-c.z)**2<(c.r+1.7)**2)){p.safe.push({x:p.x,z:p.z,y:p.y,h:p.h});if(p.safe.length>4)p.safe.shift()}}
+  // Checkpoints: der Reihe nach, egal in welcher Höhe. Zu Hause geht die Tür erst auf, wenn alle geschafft sind
+  if(p.cp<CPS.length){const c=CPS[p.cp];if((p.x-c.x)*(p.x-c.x)+(p.z-c.z)*(p.z-c.z)<c.r*c.r){p.cp++;p.cpt.push(p.t);p.ev.push('cp:'+p.cp)}}
   record(p);
-  if(p.x>HOME.gate&&p.x<HOME.gate+10&&Math.abs(p.z-(HOME.z||0))<HOME.w){p.end='done';p.ev.push('done')}
+  if(p.x>HOME.gate&&p.x<HOME.gate+10&&Math.abs(p.z-(HOME.z||0))<HOME.w){if(p.cp>=CPS.length){p.end='done';p.ev.push('done')}else if(p.t>p.zu){p.zu=p.t+2;p.ev.push('zu')}}
 }
 function record(p){if(p.quiet)return;if(p.t>=p.rt){p.rt+=1/20;const q=p.tr?ease(p.tr.t/p.tr.d)*TAU:0;p.rec.push([+p.x.toFixed(2),+p.z.toFixed(2),+p.y.toFixed(2),+p.h.toFixed(3),p.fire?1:0,p.tr&&p.tr.k?+(q*p.tr.k).toFixed(2):0,p.tr&&!p.tr.k?+q.toFixed(2):0,p.down>0?1:0,p.tr?.art||0])}}
 // Wie schnell der Boden unter einem wegfällt. Damit bleibt man nach der Landung am Hang, statt weiterzuhüpfen

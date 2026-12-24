@@ -68,3 +68,11 @@ Jeder Lauf kommt als Protokoll der Lenkbewegungen an und wird nachgefahren. Es z
 ## Fahrtempo
 
 `FAHRT` in `public/sim.js` (zurzeit 0.8) drosselt das Fahren auf allen Karten gleichmäßig. Schwerkraft, Absprung und Flips bleiben unverändert. Nach einer Änderung jede Karte neu einfahren (`npm run karte <id>`) und `FASSUNG` in `public/karten.js` um eins erhöhen: Dann beginnen neue Bestenlisten, denn alte Protokolle passen nicht mehr zur Physik. Auch `tools/reel/feld.json` und `laeufe.json` stammen noch aus Fassung 1.
+
+## Checkpoints
+
+Eine Karte kann `CPS` angeben: Punkte, die man der Reihe nach durchfahren muss, bevor zu Hause die Tür aufgeht. Je Punkt: `x, z, r` (Umkreis, Höhe egal), `kurz` (Liste oben im Bild), `name` und `spruch` (Einblendung), `zeichen` (Marke am Himmel, gemalt in `game.js`), `farbe`, `von` (von hier fliegt die Beute zum Fahrer). Was man dort bekommt, steht als `beute` im Bildteil. `TUER` sind die Sprüche, wenn etwas fehlt. Ohne `CPS` bleibt alles wie bisher.
+
+Bei solchen Karten ist jede Bahn in `PRUEFEN.bahnen` eine Liste von Wegpunkten vom Start bis nach Hause. `ABSPRUNG` legt fest, wie gut man aus einem Belag hochkommt (Tiefschnee halb so gut).
+
+Feste Karten an besonderen Tagen stehen in `SONDER` in `public/karten.js`.

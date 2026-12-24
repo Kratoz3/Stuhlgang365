@@ -1,0 +1,77 @@
+// Karte „Weihnachtsdorf“: Gelände, Fahrgefühl, Beläge, Orte und Verkehr. Häuser, Buden, Bäume und Kleinkram stehen fertig gebaut in weihnacht-daten.js
+// (Bauplan: tools/karten/weihnacht.mjs, danach „npm run karte weihnacht“). Das Bild dazu macht weihnacht-bild.js.
+// Hier geht es nicht geradeaus nach unten, sondern in einem großen S: oben links am Berg los, quer durchs Skigebiet zu Omas Drive-in (Checkpoint 1),
+// durchs Dorf und über den zugefrorenen Fluss zum Christbaumverkauf an der alten Mühle (Checkpoint 2), am Weihnachtsmarkt vorbei nach Hause unten rechts. Das Gelände kippt auf jedem Stück in die passende Richtung.
+import {PI,clamp,lerp,ease,sin,cos,frame,loop,mover,entpacken} from '../sim.js';
+import daten from './weihnacht-daten.js';
+export const id='weihnacht',titel='Weihnachtsdorf',claim='Erst die Gans von Oma, dann der Baum, dann nach Hause. Ohne lässt dich keiner rein!',size=[1440,740],mitte=[-58,0],los='Erst zu Oma!';
+export const PHYS={thrust:20,jet:13,push:11,cruise:12,vmax:60,pad:54,kick:44,slope:.62,side:.25,turn:[1.45,3,12.5],hard:16.5,down:1.5,use:19,regen:29,bend:18,climb:.35,wind:.0032,druck:34,tief:-40,sprung:11.6,kante:1.35,decke:1};
+export const DRAG={schnee:.0135,tief:.05,piste:.0092,bob:.0076,eis:.0078,gasse:.0092,holz:.0088,dach:.0094},GRIP={eis:.34,bob:.7,piste:.86,tief:.9},ABSPRUNG={tief:.5}; // aus Tiefschnee kommt man nur halb so gut hoch
+const st=(a,b,v)=>ease(clamp((v-a)/(b-a),0,1));
+/* ---------- Höhenprofil ---------- */
+export const X0=-640,PX=62,NX=19,PLATTE=548;
+const DROP=[8,13,15,13,14,12,13,8,9,13,12,9,10,13,11,13,13,9,4],Y=[DROP.reduce((a,b)=>a+b,0)];for(const d of DROP)Y.push(Y.at(-1)-d);
+export const TOP=Y[0],bahn=x=>{const u=clamp((x-X0)/PX,0,NX-1e-9),i=Math.floor(u);return lerp(Y[i],Y[i+1],ease(u-i))};
+// Querneigung: erst fällt der Berg nach Süden, im Dorf nach Norden, am Markt wieder nach Süden
+const KIPP=[[-640,0],[-425,.085],[-222,0],[0,-.072],[205,0],[390,.075],[540,0]];
+export const kipp=x=>{if(x<=KIPP[0][0])return 0;for(let i=1;i<KIPP.length;i++)if(x<KIPP[i][0])return lerp(KIPP[i-1][1],KIPP[i][1],ease((x-KIPP[i-1][0])/(KIPP[i][0]-KIPP[i-1][0])));return 0};
+const HUEGEL=[[-478,14,74,-13],[-560,235,74,15],[-420,285,70,16],[-300,-270,90,26],[-440,-285,80,20],[-190,-60,60,12],[-300,290,60,12],[-160,300,60,12],[-150,-300,70,14],[120,300,80,14],[250,250,60,11],[330,-290,80,20],[470,-250,80,18],[540,-120,60,12],[430,275,70,12],[300,20,44,-3],[500,60,44,5]];
+export function natur(x,z){let y=bahn(x)-kipp(x)*z;for(const [q,r,s,v] of HUEGEL){const d=((x-q)*(x-q)+(z-r)*(z-r))/(s*s);if(d<1)y+=v*(1-d)*(1-d)}return y}
+/* ---------- Bobbahn: x hängt von z ab, eine Rinne im Hang ---------- */
+const BOGEN=[[-154,-572],[-104,-532],[-62,-478],[-18,-412],[26,-346],[66,-322],[104,-350],[144,-288],[178,-262]];
+export const BOB=[-154,178],BB=8.4;export const bobX=z=>{if(z<=BOGEN[0][0])return BOGEN[0][1];for(let i=1;i<BOGEN.length;i++)if(z<BOGEN[i][0]){const [a,u]=BOGEN[i-1],[b,v]=BOGEN[i],t=(z-a)/(b-a);return lerp(u,v,.45*t+.55*ease(t))}return BOGEN[BOGEN.length-1][1]};
+const bobD=(x,z)=>{const c=bobX(z),m=(bobX(z+1)-bobX(z-1))/2;return(x-c)/Math.sqrt(1+m*m)};
+/* ---------- Zugefrorener Fluss: fließt von Süden nach Norden ---------- */
+export const flussX=z=>6+20*sin(z*.0135),FB=12;export const flussY=z=>natur(flussX(z),z)-9.5;
+/* ---------- See am Markt ---------- */
+export const SEE=[322,128,46],SEEY=natur(SEE[0],SEE[1])-1.2;
+export function ground(x,z){let y=natur(x,z);
+  if(x<-205&&z>BOB[0]-26&&z<BOB[1]+26){const m=st(BOB[0]-22,BOB[0]+6,z)*(1-st(BOB[1]-4,BOB[1]+24,z));if(m>0){const d=Math.abs(bobD(x,z));if(d<21){const c=natur(bobX(z),z)-2,h=d<BB+1.6?c+4.6*(d/(BB+1.6))*(d/(BB+1.6)):lerp(c+4.6,y,st(BB+1.6,21,d));y=lerp(y,h,m)}}}
+  if(x>-60&&x<78){const d=Math.abs(x-flussX(z));if(d<29)y=lerp(flussY(z),y,st(FB-1,29,d))}
+  if(x>SEE[0]-72&&x<SEE[0]+72&&z>SEE[1]-72&&z<SEE[1]+72){const d=Math.sqrt((x-SEE[0])*(x-SEE[0])+(z-SEE[1])*(z-SEE[1]));if(d<70)y=lerp(SEEY,y,st(SEE[2]-2,70,d))}
+  return y}
+/* ---------- Start, Checkpoints, Ziel ---------- */
+export const START={x:-712,z:-190,y:TOP+13,h:PI/2},HOME={x:620,z:170,gate:595,w:8.6};
+// Zwei Besorgungen auf dem Heimweg. kurz = Liste oben im Bild, spruch = was man dort hört, zeichen = Marke am Himmel, von = von hier fliegt es zum Fahrer
+export const CPS=[{x:-215,z:205,r:15,kurz:'Oma',name:'Omas Drive-in',spruch:'„Iss was, Junge! Du bist ja ganz dünn!“',zeichen:'gans',farbe:'#ffb347',von:[-215,natur(-215,205)+3,212]},
+  {x:215,z:-205,r:15,kurz:'Baum',name:'Der letzte Baum',spruch:'„Ey! Der kostet 40 Euro!“',zeichen:'baum',farbe:'#57e389',von:[224,natur(215,-205)+2,-216]}];
+export const TUER=['„Ohne Gans und Baum kommst du hier nicht rein!“','„Und wo ist der Baum?“'];                          // Wer zu früh nach Hause kommt
+export const edge=frame(-765,650,-341,341,30);
+/* ---------- Bauwerke, die Plan, Bild und Bauplan gemeinsam brauchen ---------- */
+export const SX=-478,ZU=[-586,-492],SP=natur(-586,-176)-2,TISCHZ=-78;     // Skischanze: Mitte, Zufahrt, Höhe der Plattform, Schanzentisch
+export const VX=440,VZ=[-186,62],HV=z=>lerp(natur(VX,VZ[0])-.05,natur(VX,VZ[0])-7,clamp((z-VZ[0])/(VZ[1]-VZ[0]),0,1)); // Viadukt
+export const MARKT=[262,392,-84,18],BAUM=[327,-33];                          // Marktplatz und großer Christbaum
+export const WAND=[413,421,-138,112];                                       // Gletscherwand hinter dem Markt: nur nördlich über das Viadukt oder südlich am See vorbei
+export const BRUECKEN=[156,-34,-214];
+export const SOLID=entpacken(daten.SOLID),RAMP=entpacken(daten.RAMP),ROUND=entpacken(daten.ROUND),PROP=entpacken(daten.PROP),CAN=entpacken(daten.CAN),PAD=entpacken(daten.PAD),BOTS=daten.BOTS;
+/* ---------- Beläge, Orte, Namen ---------- */
+// Abseits der Wege liegt Tiefschnee, der stark bremst: geradeaus durchs Gelände lohnt sich nicht
+export const AUSLAUF=[[-478,-70],[-478,44],[-440,110],[-380,168],[-330,190]],ZUBRINGER=[[-640,-190],[-582,-176]],EINFAHRT=[[-634,-186],[-596,-168],[-572,-150]];
+export const PISTE=[[-640,-190],[-622,-140],[-616,-70],[-602,20],[-556,102],[-470,160],[-360,196],[-215,205]],WEG=[[[-215,205],[-196,205],[-196,-240]],[[-115,250],[-115,-250]],[[118,250],[118,-250]],[[196,250],[196,-205],[215,-205]],...[156,60,-34,-124,-214].flatMap(z=>[[[-196,z],[-30,z]],[[45,z],[196,z]]]),[[215,-205],[262,-120],[262,30],[250,90]],[[262,170],[330,205],[440,190],[548,170]],[[356,160],[440,190]],[[215,-205],[330,-212],[432,-208],[440,-180]],[[440,62],[462,120],[500,160],[548,170]]];
+const naehe=(L,x,z,b)=>{for(let i=0;i<L.length-1;i++){const ax=L[i][0],az=L[i][1],dx=L[i+1][0]-ax,dz=L[i+1][1]-az,t=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1),qx=x-ax-dx*t,qz=z-az-dz*t;if(qx*qx+qz*qz<b*b)return true}return false};
+export const aufBob=(x,z)=>x<-205&&z>BOB[0]&&z<BOB[1]&&Math.abs(bobD(x,z))<BB,aufWeg=(x,z)=>WEG.some(L=>naehe(L,x,z,6)),aufPiste=(x,z)=>naehe(PISTE,x,z,14),aufSpur=(x,z)=>naehe(AUSLAUF,x,z,12)||naehe(ZUBRINGER,x,z,9)||naehe(EINFAHRT,x,z,9);
+export function soil(x,z){if(x<X0)return'schnee';if(x>PLATTE)return Math.abs(z-HOME.z)<9?'gasse':'schnee';
+  if(x<-205){if(aufBob(x,z))return'bob';return aufPiste(x,z)||aufSpur(x,z)?'piste':x<-228?'tief':'schnee'}
+  if(x>-60&&x<78&&Math.abs(x-flussX(z))<FB)return'eis';if((x-SEE[0])*(x-SEE[0])+(z-SEE[1])*(z-SEE[1])<SEE[2]*SEE[2])return'eis';
+  if(x>MARKT[0]&&x<MARKT[1]&&z>MARKT[2]&&z<MARKT[3])return'gasse';for(const c of CPS)if((x-c.x)*(x-c.x)+(z-c.z)*(z-c.z)<484)return'gasse';
+  if(x>-222&&aufWeg(x,z))return'gasse';if(x>204)return x>468&&x<545&&z>-62&&z<130?'schnee':'tief';return Math.abs(z)>244?'tief':'schnee'}
+export const PLACE={schanze:'Von der Skischanze',bob:'Durch die Bobbahn',piste:'Skipiste',wald:'Verschneiter Wald',dach:'Über verschneite Dächer',oma:'Omas Drive-in',fluss:'Zugefrorener Fluss',bruecke:'Holzbrücke',unten:'Unter der Brücke durch',baum:'Christbaumverkauf',viadukt:'Nikolaus-Viadukt',markt:'Weihnachtsmarkt',bude:'Über die Buden',see:'Eislaufsee',leb:'Lebkuchenhäuser',weit:'Abgehoben'};
+export function place(p){const {x,z,y}=p,h=y-ground(x,z);if(p.t<1.5||x<X0||x>PLATTE)return'';
+  if(p.air)return Math.abs(x-SX)<26&&z>TISCHZ+8&&z<TISCHZ+60&&h>4&&p.vz>8?'schanze':p.ab>2.2?'weit':'';
+  if(aufBob(x,z)&&h<.5&&z>-60&&z<60)return'bob';if(x<-222&&h<.5&&aufPiste(x,z)&&z>-40&&z<150)return'piste';
+  if(x>-440&&x<-250&&z>-110&&z<60&&h<.5&&!aufBob(x,z))return'wald';
+  for(const [i,k] of[[0,'oma'],[1,'baum']]){const c=CPS[i];if((x-c.x)*(x-c.x)+(z-c.z)*(z-c.z)<c.r*c.r)return k}
+  {const d=Math.abs(x-flussX(z));if(d<30)for(const b of BRUECKEN)if(Math.abs(z-b)<6){if(h>3&&d<20)return'bruecke';if(h<1&&d<FB)return'unten'}if(d<FB&&h<.5)return'fluss'}
+  if(Math.abs(x-VX)<7&&z>-120&&z<60&&h>5)return'viadukt';
+  if(x>MARKT[0]&&x<MARKT[1]&&z>MARKT[2]&&z<MARKT[3])return h>2.4?'bude':'markt';
+  if((x-SEE[0])*(x-SEE[0])+(z-SEE[1])*(z-SEE[1])<SEE[2]*SEE[2]&&h<.5)return'see';
+  if(x>470&&x<545&&z>-60&&z<130&&h>3)return'leb';if(p.y>ground(x,z)+3&&x>-190&&x<190)return'dach';return''}
+export const area=(x,z)=>x<X0?'Bergstation':x<-222?(aufPiste(x,z)?'Skipiste':'Zauberwald'):x<196?(Math.abs(x-flussX(z))<30?'Am Fluss':x<0?'Oberdorf':'Unterdorf'):x<PLATTE?(z<-90?'Mühlental':x>470?'Lebkuchenland':'Weihnachtsmarkt'):'Zuhause';
+export const LABEL=[['Bergstation',-672,-236],['Zuhause',560,216],['Schanze',-478,-196],['Bobbahn',-372,-60],['Piste',-560,60],['Dorf',-115,-10],['Fluss',12,276],['Markt',327,-100],['Viadukt',470,-196],['Gletscher',500,-20],['See',322,134]];
+/* ---------- Was sich bewegt: Pferdeschlitten im Dorf, Nikolaus-Express, Pistenraupe, Eisläufer ---------- */
+export const GLEIS=[[250,-96],[404,-96],[404,66],[250,66]];
+export const CARS=[];{const am=(k,pts,v,o,h,c,r)=>{const m=mover(k,loop(pts,v,o),h,c,r,pts);m.hang=true;CARS.push(m)};
+  const U=GLEIS.reduce((s,p,i)=>{const n=GLEIS[(i+1)%4];return s+Math.abs(n[0]-p[0])+Math.abs(n[1]-p[1])},0);for(let k=0;k<5;k++)am(k?'wagen':'lok',GLEIS,15,.3-k*7.4/U,k?3.6:4.4,[-2,0,2],1.5);
+  const D1=[[-196,-34],[-196,156],[-115,156],[-115,-34]],D2=[[118,-124],[118,156],[196,156],[196,-124]];for(let k=0;k<3;k++)am('kutsche',D1,11,k/3+.1,2.6,[-3,-1,1,3],1.3);for(let k=0;k<3;k++)am('kutsche',D2,11,k/3,2.6,[-3,-1,1,3],1.3);
+  am('raupe',[[-612,-60],[-598,20],[-566,84],[-578,90],[-610,24],[-624,-60]],6,.2,3.4,[-2,0,2],2.2);
+  for(let k=0;k<5;k++){const r=14+k*6,s=k&1?1:-1,w=.42-.03*k;CARS.push(mover('laeufer',t=>{const a=s*(t*w+k*1.3),x=SEE[0]+cos(a)*r,z=SEE[1]+sin(a)*r,vx=-sin(a)*r*w*s,vz=cos(a)*r*w*s,v=r*w;return{x,z,y:SEEY,vx,vz,dx:vx/v,dz:vz/v}},1.7,[0],.5,[[SEE[0]-r,SEE[1]-r],[SEE[0]+r,SEE[1]+r]]))}}

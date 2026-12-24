@@ -42,6 +42,7 @@ button.go:active{transform:translateY(4px);box-shadow:0 1px 0 var(--deep)}
 #karte{position:absolute;left:10px;top:10px;width:min(168px,calc(100vw - 176px))}
 #smap{position:static;display:block;width:100%;height:auto;border-radius:12px;background:rgba(42,28,43,.4)}
 #ziel{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:5px;font:800 24px/1 "Barlow Condensed","Arial Narrow",sans-serif}#ziel svg{width:34px;height:34px;filter:drop-shadow(0 2px 0 rgba(42,28,43,.6))}
+#liste{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin-top:6px;font:800 14px/1 "Barlow Condensed","Arial Narrow",sans-serif;text-shadow:none}#liste[hidden]{display:none}#liste span{padding:4px 7px 5px;border-radius:7px;background:rgba(42,28,43,.42);color:#fff}#liste .dran{background:#fff;color:#2a1c2b}#liste .fertig{background:#2f9e4f}
 /* Hinweise stehen klein am Rand, damit die Sicht nach vorn frei bleibt */
 #ort{width:max-content;max-width:calc(100vw - 160px);margin-top:9px;font-size:19px;line-height:1.1;font-weight:800;opacity:0;transition:opacity .3s}#ort.on{opacity:1}#ort small{display:block;font-size:15px;color:#ffe08a;margin-top:2px}
 #fire{position:absolute;left:20px;bottom:26px;width:118px;height:118px;padding:0;border-radius:50%;pointer-events:auto;touch-action:none;color:#fff;font-size:21px;line-height:1;text-shadow:none;background:conic-gradient(#fff calc(var(--p,100)*1%),rgba(42,28,43,.5) 0);box-shadow:none}
@@ -60,7 +61,7 @@ button.go:active{transform:translateY(4px);box-shadow:0 1px 0 var(--deep)}
 #sound.off .waves{display:none}#sound:not(.off) .cross{display:none}
 </style>
 <div id="hud" hidden>
-  <div id="karte"><canvas id="smap"></canvas><div id="ziel"><svg viewBox="-12 -12 24 24"><path d="M0-10 8 8 0 4-8 8Z" fill="#e02b20" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg><span></span></div><div id="ort" class="num"></div></div>
+  <div id="karte"><canvas id="smap"></canvas><div id="ziel"><svg viewBox="-12 -12 24 24"><path d="M0-10 8 8 0 4-8 8Z" fill="#e02b20" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg><span></span></div><div id="liste" hidden></div><div id="ort" class="num"></div></div>
   <div id="clock" class="num">0,00</div>
   <div id="split" class="num"></div>
   <div id="kmh" class="num"><b id="kmhv">0</b><small>km/h</small></div>
