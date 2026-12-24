@@ -83,7 +83,9 @@ Haufen (`HAUFEN`: Schnee, Mondstaub, Handtücher, Blumen) gehören zum Boden sta
 - `tools/karten/werk.mjs`: Häuser, Viertel mit Haufen an den Ecken, Rampenketten, Streugut, Tempofelder, das Haus am Ende
 - `public/karten/bildwerk.js`: weiche Flächen ohne Raster, Wege, Haufen, Schatten, Meer, Minikarte, Fotoblitze
 - `DREH`: gedrehte Kästen (`w` = Winkel, `g` = Höhe eines Satteldachs). `PHYS.g`: Schwerkraft beim Fallen, auf dem Mond 0.6
-- `LOOK.neige` in der Bilddatei kippt Himmel und Horizont (Kreuzfahrtschiff)
+- `PHYS.kipp: [längs, quer]`: dauernde Schräglage, zieht Stuhl und Fahrer zur Seite (Kreuzfahrtschiff). Das Deck bleibt dabei eben
+- `bildwerk.js`: `streifen` zeichnet scharfe Linien an Wegen, `kleinkram` streut Gras, Halme und Spuren (nur Bild)
+- `LOOK.neige` (quer) und `LOOK.nick` (längs) in der Bilddatei kippt Himmel und Horizont (Kreuzfahrtschiff)
 
 Bei solchen Karten ist jede Bahn in `PRUEFEN.bahnen` eine Liste von Wegpunkten vom Start bis nach Hause. `ABSPRUNG` legt fest, wie gut man aus einem Belag hochkommt (Tiefschnee halb so gut).
 

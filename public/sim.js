@@ -98,6 +98,7 @@ export function step(p,steer,fire,brake,trick){
     // Seitwärts rutscht der Stuhl, mit Schub mehr. Ein Teil des Schwungs geht in Fahrtrichtung über
     const k=Math.min(1,(brake?2.2:p.fire?3.6:5.4)*(GRIP[on]??1)*DT),d=vl*k;vl-=d;if(vf>2)vf+=Math.abs(d)*.45}
   else{a-=vf*.02;if(PHYS.wind)a-=vf*Math.abs(vf)*PHYS.wind}
+  if(PHYS.kipp){const [kx,kz]=PHYS.kipp;vf+=(kx*fx+kz*fz)*DT;vl+=(kx*lx+kz*lz)*DT} // Alles steht schief: die Schwerkraft zieht auch auf ebenem Boden
   vf=clamp(vf+a*DT,-7,PHYS.vmax);vl=clamp(vl,-20,20);p.vx=vf*fx+vl*lx;p.vz=vf*fz+vl*lz;p.lean=vl;
   p.x+=p.vx*DT;p.z+=p.vz*DT;
   /* Wände, Rampenseiten, Rundes */

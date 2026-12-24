@@ -1,5 +1,5 @@
 // Alle Karten des Tagesrennens. Spiel und Server benutzen dieselbe Liste. Neue Karte: hinten anfügen, siehe README
-export const KARTEN=[{id:'bergstadt',name:'Bergstadt'},{id:'stau',name:'Feierabendstau'},{id:'geschrumpft',name:'Geschrumpft'},{id:'weihnacht',name:'Weihnachtsdorf',fassung:4},{id:'mond',name:'Mondstation'},{id:'schiff',name:'Schiefes Kreuzfahrtschiff'},{id:'kueste',name:'Weißes Küstendorf'}];
+export const KARTEN=[{id:'bergstadt',name:'Bergstadt'},{id:'stau',name:'Feierabendstau'},{id:'geschrumpft',name:'Geschrumpft'},{id:'weihnacht',name:'Weihnachtsdorf',fassung:4},{id:'mond',name:'Mondstation'},{id:'schiff',name:'Schiefes Kreuzfahrtschiff',fassung:3},{id:'kueste',name:'Weißes Küstendorf',fassung:3}];
 // Solange getestet wird, darf man jeden Tag jede Karte fahren, jede mit eigener Bestenliste. Danach auf false: dann zählt nur die Karte des Tages
 export const TESTPHASE=true;
 const nummer=n=>Math.round(Date.UTC(n/1e4|0,(n/100|0)%100-1,n%100)/864e5),START=nummer(20261223);

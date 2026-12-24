@@ -1,5 +1,6 @@
 // Bild der Karte „Weihnachtsdorf“: Heiligabend zur blauen Stunde, Schnee, warme Fenster, Nordlicht. Der Plan dazu steht in weihnacht.js
 import * as P from './weihnacht.js';
+import {kleinkram} from './bildwerk.js';
 export const LOOK={sky:['#e8a8a0','#7f86c8','#27306e','#fff8e0'],himmel:[[0,'#f2b59c'],[.05,'#e2a0a8'],[.13,'#a98cc0'],[.27,'#6472b8'],[.5,'#3a4890'],[1,'#1c2658']],sun:[30,330,1.05],schein:'#ffeec8',range:[230,1000],fog:'#9f9fd0',light:[2.1,1.45],farben:['#e4ebff','#9a92c4','#ffeadc'],strahl:[-.45,1,-.6],low:1e9,pad:'#ff9d2e',kachel:128,hang:.8,weit:150,wind:'#ffffff',nacht:.62,hebe:.15,
   garten:{'#7fae62':'#e9f0ff','#76a559':'#dde7fb','#a8432f':'#f3f7ff'}};
 const PI=Math.PI,TAU=2*PI,H=PI/2,WAND=['#b5533f','#d99a5a','#e3c48a','#8f5a44','#6f8f86','#c9786a','#a8683f','#7f6f9a'],BUNT=['#ff4a3a','#ffc93c','#4fd07a','#5ab0ff','#ff7ac0'],SCHNEE='#f1f5ff',SCHNEE2='#dbe5fa',HOLZ='#8a5a3a',HOLZ2='#6b4430';
@@ -15,6 +16,7 @@ export function horizont(f,R,kette){const well=(a,s)=>.5+.22*Math.sin(a*7+s)+.17
   for(let i=0;i<90;i++){const g=(i/15|0)*1.05+.3,a=g+(R()-.5)*.26;f('box',[Math.sin(a)*888,3+R()*16,Math.cos(a)*888],[4,3.4,2],i%4?'#ffd488':'#ffb46a',[0,a,0])}}
 export function bild(B){
   const {S,K,R,W,T,acc,place,board,quad,gy,shade,pick,EAST,WEST,DRAW,human,gelaende,decke,richtung,post,rgb,mat4,base,scene,boden,lerp,clamp}=B,G=B.rng(5),{X0,PLATTE,SEE,SEEY,FB,flussX,flussY,BB,BOB,bobX,HOME,CPS,VX,VZ,HV,WAND:EIS,MARKT,BAUM,PISTE,AUSLAUF,ZUBRINGER,EINFAHRT,GLEIS,SX,SP,SEIL}=P,fl=Math.floor;
+  kleinkram(B,{art:'schnee',n:1100,spuren:110,x:[-700,560],z:[-330,330],wo:(x,z)=>['schnee','tief'].includes(S.soil(x,z))&&P.ground(x,z)-P.kahl(x,z)<.05&&!P.aufWeg(x,z)&&Math.abs(x-flussX(z))>FB+3});
   const nahe=(x,z,y,yaw)=>{const f=place(x,z,y,yaw);return(g,p,s,c,r,gl)=>f(g,p,s,c,r,gl||'d')};
   const kiste=(x0,x1,z0,z1,y0,y1,c,t)=>place((x0+x1)/2,(z0+z1)/2,0)('box',[0,(y0+y1)/2,0],[x1-x0,y1-y0,z1-z0],c,[0,0,0],t);
   // Schräge Platte in beide Richtungen: oben, Seiten, Unterseite

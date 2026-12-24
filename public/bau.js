@@ -8,7 +8,7 @@ const TAU=6.283185307179586,FLAT=[0,0,Math.PI/2],LAY=[Math.PI/2,0,0];
 const pick=(R,L)=>L[R()*L.length|0],shade=(c,k)=>'#'+[1,3,5].map(i=>Math.round(clamp(parseInt(c.slice(i,i+2),16)*k,0,255)).toString(16).padStart(2,'0')).join('');
 export function bauen(K,bild0,licht){
   const {T,scene,part,base,mat4,solid,glow,rgb,Acc,text}=K,V=T.Vector3,R=rng(2412),LOOK=bild0.LOOK,low=LOOK.low??0;abend(LOOK.nacht||0);
-  const sky=dome(LOOK);if(LOOK.neige)sky.rotation.x=-LOOK.neige;scene.add(sky);const [near,far]=LOOK.range||[150,640],sight=far+30;{const c=rgb(LOOK.sky[0]).clone().lerp(rgb('#ffffff'),.18);if(LOOK.fog)c.set(LOOK.fog);scene.fog.color.copy(c);scene.fog.near=near;scene.fog.far=far}
+  const sky=dome(LOOK);if(LOOK.neige||LOOK.nick)sky.quaternion.setFromUnitVectors(new V(0,1,0),new V(-(LOOK.nick||0),1,-(LOOK.neige||0)).normalize());scene.add(sky);const [near,far]=LOOK.range||[150,640],sight=far+30;{const c=rgb(LOOK.sky[0]).clone().lerp(rgb('#ffffff'),.18);if(LOOK.fog)c.set(LOOK.fog);scene.fog.color.copy(c);scene.fog.near=near;scene.fog.far=far}
   [licht.hemi.intensity,licht.sun.intensity]=LOOK.light||[2.1,1.7];if(LOOK.farben){licht.hemi.color.set(LOOK.farben[0]);licht.hemi.groundColor.set(LOOK.farben[1]);licht.sun.color.set(LOOK.farben[2])}if(LOOK.strahl)licht.sun.position.set(...LOOK.strahl);
 
   // Himmel: Verlauf, Sonne und was am Horizont steht

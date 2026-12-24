@@ -1,5 +1,6 @@
 // Bild der Karte „Feierabendstau“: Abendlicht, Rücklichter bis zum Horizont. Der Plan dazu steht in stau.js
 import * as P from './stau.js';
+import {kleinkram} from './bildwerk.js';
 export const LOOK={sky:['#ffd9a6','#f7a98c','#6d78b4','#fff0c0'],sun:[84,150,1.36],schein:'#fff0b8',range:[260,1050],fog:'#f4bf9c',light:[1.95,1.7],farben:['#fff0e0','#a68a9c','#ffd2a0'],strahl:[-.35,1,-.7],low:1e9,pad:'#ffb02e',kachel:128,hang:.8,weit:150,wind:'#fff3dc'};
 const PI=Math.PI,TAU=2*PI,LACK=['#d9543f','#f1ebe0','#3f7f9a','#e6b23c','#46506a','#8fb0b8','#c9d0cf','#7c4f86','#4f8a68','#e8883e','#2f3a52','#b8433a'],PLANE=['#f1e6d0','#d9543f','#3f7f9a','#e6a93a','#5d8a5a','#efe2c6','#7a5aa0','#e8883e','#f1e6d0','#46708f','#c9694f','#dfe4e2'];
 export function horizont(f,R){for(const [r,n,h0,h1,c,y] of[[930,26,60,120,'#a98aa8',-40],[905,30,36,80,'#8f7396',-40],[880,34,18,46,'#75608a',-34]])for(let i=0;i<n;i++){const a=i/n*TAU+R()*.1,h=h0+R()*h1;f('cone',[Math.sin(a)*r,h/2+y,Math.cos(a)*r],[210+R()*150,h,70],c,[0,a,0])}
@@ -10,6 +11,7 @@ export function horizont(f,R){for(const [r,n,h0,h1,c,y] of[[930,26,60,120,'#a98a
   for(let i=0;i<16;i++){const a=R()*TAU,h=170+R()*230;for(let j=0;j<5;j++)f('ball',[Math.sin(a+j*.055)*860,h+R()*9,Math.cos(a+j*.055)*860],[95+R()*60,11+R()*9,40],j&1?'#ffd7bd':'#f7b79f',[0,a,0])}}
 export function bild(B){
   const {S,K,R,W,T,acc,place,flat,board,quad,gy,shade,pick,DRAW,EAST,WEST,gelaende,post,rgb,mat4,base,scene,human,boden,teile}=B,{X0,TOP,bahn,hoch,A,LAND,GLEISE,HB,HZ,TUNNEL,KREUZ,UEBER,MAUT,BAU,RAST,VORSTADT,LUECKE,KY,UY}=P,G=B.rng(9),WEISS='#f3ead8';
+  kleinkram(B,{art:'gras',n:7000,x:[-740,620],z:[-338,338],wo:(x,z)=>S.soil(x,z)==='gras'&&S.ground(x,z)-boden(x,z)<.3});
   /* ----- Boden ----- */
   const TONE={asphalt:['#6b6474','#645d6d'],streifen:['#77707f','#716a79'],kies:['#a89a8c','#9d9083'],gras:['#93a75a','#8a9f53'],pflaster:['#c9ae92','#bda186']},FELD=[['#d9b352','#cfa94a'],['#b7b25a','#adaa53'],['#a5794f','#9b7049'],['#7f9a4d','#879f52']];
   // Wiesen weich gemalt: heller zur Sonne hin, mit großen satten und trockenen Flecken. Unter den Ohren des Kreuzes liegt Wiese, die Fahrbahn kommt darüber

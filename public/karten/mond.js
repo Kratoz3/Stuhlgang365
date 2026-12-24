@@ -16,8 +16,9 @@ const kipp=x=>{if(x<=KIPP[0][0])return 0;for(let i=1;i<KIPP.length;i++)if(x<KIPP
 const HUEGEL=[[-478,-20,80,-12],[-580,-235,80,16],[-420,-290,70,14],[-300,285,90,22],[-440,285,70,14],[-150,300,70,12],[120,-300,80,14],[250,-250,60,11],[330,295,80,17],[480,262,70,15],[430,-285,70,12],[545,120,60,10],[300,-20,44,-3]];
 // Krater: Mitte, Radius, Tiefe, Höhe des Randwalls
 export const KRATER=[[-392,18,50,9,3.4],[-560,235,34,6,2.4],[-335,-262,38,8,2.6],[-270,110,30,5.5,2.2],[-520,-60,20,3,1.6],[-250,262,40,8,3],[-640,-250,46,9,3],[-90,-310,40,8,2.6],[60,315,36,7,2.4],[250,285,30,6,2.2],[480,150,34,6.5,2.4],[395,215,18,3,1.4],[500,-265,38,8,2.6],[590,40,30,5,2],[590,-300,34,6,2.2]];
-export function natur(x,z){let y=bahn(x)-kipp(x)*z;for(const [q,r,s,v] of HUEGEL){const d=((x-q)*(x-q)+(z-r)*(z-r))/(s*s);if(d<1)y+=v*(1-d)*(1-d)}
-  for(const [q,r,s,t,w] of KRATER){const dx=x-q,dz=z-r;if(dx>s*1.5||dx<-s*1.5||dz>s*1.5||dz<-s*1.5)continue;const d=Math.sqrt(dx*dx+dz*dz)/s;if(d<1){const e=1-d*d;y-=t*e*e*(3-2*e)}const m=(d-1)/.46;if(m>-1&&m<1){const e=1-m*m;y+=w*e*e}}return y}
+const HF=new Float64Array(HUEGEL.flat()),KF=new Float64Array(KRATER.flat()); // flach abgelegt, damit das Laden schnell geht
+export function natur(x,z){let y=bahn(x)-kipp(x)*z;for(let i=0;i<HF.length;i+=4){const q=HF[i],r=HF[i+1],s=HF[i+2],v=HF[i+3];if(x-q>=s||q-x>=s)continue;const d=((x-q)*(x-q)+(z-r)*(z-r))/(s*s);if(d<1)y+=v*(1-d)*(1-d)}
+  for(let i=0;i<KF.length;i+=5){const s=KF[i+2],dx=x-KF[i],dz=z-KF[i+1];if(dx>s*1.5||dx<-s*1.5||dz>s*1.5||dz<-s*1.5)continue;const t=KF[i+3],w=KF[i+4],d=Math.sqrt(dx*dx+dz*dz)/s;if(d<1){const e=1-d*d;y-=t*e*e*(3-2*e)}const m=(d-1)/.46;if(m>-1&&m<1){const e=1-m*m;y+=w*e*e}}return y}
 /* ---------- Mondrille: glatte Rinne im Hang, x hängt von z ab ---------- */
 const BOGEN=[[-178,-262],[-140,-292],[-96,-346],[-60,-330],[-24,-352],[14,-420],[56,-470],[100,-526],[154,-572]];
 export const BOB=[-178,154],BB=8.4;export const bobX=z=>{if(z<=BOGEN[0][0])return BOGEN[0][1];for(let i=1;i<BOGEN.length;i++)if(z<BOGEN[i][0]){const [a,u]=BOGEN[i-1],[b,v]=BOGEN[i],t=(z-a)/(b-a);return lerp(u,v,.45*t+.55*ease(t))}return BOGEN[BOGEN.length-1][1]};
