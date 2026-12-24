@@ -78,7 +78,7 @@ export function bild(B){
     else if(b.k==='baumbude'){f('box',[0,h/2-.2,0],[w,h-.4,d],HOLZ);f('box',[0,h-.18,0],[w+.6,.36,d+.6],SCHNEE);f('box',[-w/2-.04,h-1.7,0],[.1,1.4,d-1.6],'#ffd98a',[0,0,0],1);board('CHRISTBÄUME',b.x0-.3,b.y1+1.1,z,7,1.5,'#1f7a45','#fff6e6',EAST);board('letzter! 40 €',b.x0-.3,b.y1+.05,z,5,.66,'#fff6e6','#c22b20',EAST);kette(b.x0-.35,b.y1-.3,b.z0,b.x0-.35,b.y1-.3,b.z1,2)}}
   /* ----- Rampen ----- */
   for(const r of S.RAMP){const X=r.d==='x',xm=(r.x0+r.x1)/2,zm=(r.z0+r.z1)/2;
-    if(r.k==='schnee'||r.k==='scholle')keil(r,r.k==='schnee'?'#f7faff':'#bfe6fa',r.k==='schnee'?'#c3d2ef':'#7dbde8','#f0573e');else if(r.k==='brett')keil(r,'#c98b52',HOLZ2,'#fff6e6');else if(r.k==='teppich')keil(r,'#d92f2a','#f3c23c','#fff6e6');
+    if(r.k==='schnee'||r.k==='scholle')keil(r,r.k==='schnee'?'#f7faff':'#bfe6fa',r.k==='schnee'?'#c3d2ef':'#7dbde8','#f0573e');else if(r.k==='fuell')keil(r,'#8f7f86','#85767f');else if(r.k==='brett')keil(r,'#c98b52',HOLZ2,'#fff6e6');else if(r.k==='teppich')keil(r,'#d92f2a','#f3c23c','#fff6e6');
     else if(r.k==='steg'||r.k==='podest'||r.k==='bruecke')platte(r,'#c08a58',HOLZ2,r.dick,1.6);
     else if(r.k==='anlauf'){platte(r,r.c===6?'#ffd0c8':'#f3f7ff','#4a5a8a',1.2);for(const s of[-1,1]){const q=s*2.6;quad(acc(xm,zm,'d'),W(xm+q-.3,r.a+.05,r.z0),W(xm+q+.3,r.a+.05,r.z0),W(xm+q+.3,r.b+.05,r.z1),W(xm+q-.3,r.b+.05,r.z1),'#8fb4e0')}}
     else if(r.k==='viadukt'){platte(r,'#b9b0bf','#8f7f86',r.dick,3);const A=acc(xm,zm,'d');quad(A,W(xm-.2,r.a+.05,r.z0+1),W(xm+.2,r.a+.05,r.z0+1),W(xm+.2,r.b+.05,r.z1-1),W(xm-.2,r.b+.05,r.z1-1),'#ffd98a')}
@@ -96,7 +96,7 @@ export function bild(B){
     else if(o.k==='pyramide'){for(let i=0;i<4;i++){const w=7-i*1.6,y=i*3.2;f('cyl',[0,y+.3,0],[w,.5,w],'#c98b52');for(let k=0;k<6;k++){const a=k/6*TAU;f('cyl',[Math.cos(a)*w*.42,y+1.8,Math.sin(a)*w*.42],[.2,2.8,.2],'#e8c088');f('taper',[Math.cos(a+.5)*w*.28,y+1.2,Math.sin(a+.5)*w*.28],[.5,1.3,.5],BUNT[(k+i)%5])}f('ball',[0,y+1.7,0],[1,1.4,1],'#ffd98a',[0,0,0],1)}for(let i=0;i<8;i++)f('box',[0,13.4,0],[.7,.12,9],'#e8c088',[0,i/8*TAU,.2])}}
   /* ----- Ziel, Wegweiser, Randbebauung ----- */
   B.einfahrt();
-  post(-650,-174,[['◀ Schanze'],['▼ Bobbahn'],['Piste ▶']]);post(-606,-170,[['◀ Schanze, Bobbahn'],['Piste ▶']]);post(-186.5,190,[['Fluss ▼'],['◀ Dorf']]);post(-100,150,[['Zum Eis ▼'],['◀ Dorfstraße']]);post(232,-190,[['◀ Viadukt'],['Markt ▶']]);post(268,-112,[['Zuhause ▶','#e02b20'],['▼ Markt']]);post(430,-214,[['Viadukt ▶']]);post(540,190,[['◀ Zuhause','#e02b20']]);
+  post(-650,-174,[['◀ Schanze'],['▼ Bobbahn'],['Piste ▶']]);post(-606,-170,[['◀ Schanze, Bobbahn'],['Piste ▶']]);post(-186.5,190,[['Fluss ▼'],['◀ Dorf']]);post(-107.5,147.5,[['Zum Eis ▼'],['◀ Dorfstraße']]);post(221,-175,[['◀ Viadukt'],['Markt ▶']]);post(268,-112,[['Zuhause ▶','#e02b20'],['▼ Markt']]);post(430,-214,[['Viadukt ▶']]);post(540,190,[['◀ Zuhause','#e02b20']]);
   for(let i=0;i<150;i++){const s=i&1?1:-1,x=-800+G()*1420,z=s*(350+G()*70),q=1+G()*.9;spitz({x,z},place(x,z,gy(clamp(x,-760,645),s*340)-1),q,i%9===0)}for(let i=0;i<30;i++){const x=656+G()*60,z=-330+G()*660;if(Math.abs(z-HOME.z)<24)continue;spitz({x,z},place(x,z,0),1+G()*.8,i%4===0)}for(let i=0;i<40;i++){const x=-776-G()*60,z=-330+G()*660;spitz({x,z},place(x,z,P.TOP),1+G())}
   // Lichterketten quer über die Dorfstraßen
   for(const x of[-115,118])for(let z=-200;z<230;z+=27){const a=boden(x-6,z)+7.4,b=boden(x+6,z)+7.4;for(let i=0;i<9;i++){const u=i/8;nahe(lerp(x-6,x+6,u),z,lerp(a,b,u)-Math.sin(u*PI)*1.3)('box',[0,0,0],[.3,.3,.3],BUNT[i%5],[.7,.7,0],1)}}

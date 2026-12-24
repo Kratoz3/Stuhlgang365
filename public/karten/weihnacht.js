@@ -72,6 +72,7 @@ export const LABEL=[['Bergstation',-672,-236],['Zuhause',560,216],['Schanze',-47
 export const GLEIS=[[250,-96],[404,-96],[404,66],[250,66]];
 export const CARS=[];{const am=(k,pts,v,o,h,c,r)=>{const m=mover(k,loop(pts,v,o),h,c,r,pts);m.hang=true;CARS.push(m)};
   const U=GLEIS.reduce((s,p,i)=>{const n=GLEIS[(i+1)%4];return s+Math.abs(n[0]-p[0])+Math.abs(n[1]-p[1])},0);for(let k=0;k<5;k++)am(k?'wagen':'lok',GLEIS,15,.3-k*7.4/U,k?3.6:4.4,[-2,0,2],1.5);
-  const D1=[[-196,-34],[-196,156],[-115,156],[-115,-34]],D2=[[118,-124],[118,156],[196,156],[196,-124]];for(let k=0;k<3;k++)am('kutsche',D1,11,k/3+.1,2.6,[-3,-1,1,3],1.3);for(let k=0;k<3;k++)am('kutsche',D2,11,k/3,2.6,[-3,-1,1,3],1.3);
-  am('raupe',[[-612,-60],[-598,20],[-566,84],[-578,90],[-610,24],[-624,-60]],6,.2,3.4,[-2,0,2],2.2);
+  // Die Schlitten fahren am Rand und auf den Hauptwegen in dieselbe Richtung wie man selbst
+  const D1=[[-199.4,156],[-199.4,-34],[-111.6,-34],[-111.6,156]],D2=[[114.6,156],[114.6,-124],[199.4,-124],[199.4,156]];for(let k=0;k<2;k++){am('kutsche',D1,9,k/2+.1,2.6,[-3,-1,1,3],1.3);am('kutsche',D2,9,k/2,2.6,[-3,-1,1,3],1.3)}
+  am('raupe',[[-620,-60],[-606,20],[-574,86],[-586,92],[-617,24],[-630,-60]],6,.2,3.4,[-2,0,2],2.2);
   for(let k=0;k<5;k++){const r=14+k*6,s=k&1?1:-1,w=.42-.03*k;CARS.push(mover('laeufer',t=>{const a=s*(t*w+k*1.3),x=SEE[0]+cos(a)*r,z=SEE[1]+sin(a)*r,vx=-sin(a)*r*w*s,vz=cos(a)*r*w*s,v=r*w;return{x,z,y:SEEY,vx,vz,dx:vx/v,dz:vz/v}},1.7,[0],.5,[[SEE[0]-r,SEE[1]-r],[SEE[0]+r,SEE[1]+r]]))}}
