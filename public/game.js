@@ -104,7 +104,7 @@ const gBot=makeGhost('#6d5a80',t('Praktikant (Bot)'),INTERN),gOwn=makeGhost('#2f
 
 /* ---------- Spielzustand ---------- */
 let mode='menu',p=S.newRun(),shake=0,slow=1,crash=null,fin=null,film=null,last=null,endAt=0,time=0,camH=p.h,camD=6,F=70,acu=0,prev=performance.now(),spitze=0,kick=0,where='',flying=[],paused=false;
-const inp={l:false,r:false,u:false,dn:false,ff:false,tk:false,rw:false,drag:0,raw:0,ry:0,id:null,fid:null,tid:null,lx:0,ax:0,ay:0,cx:0,dir:0,d0:0,th:0,sp:[],scharf:true,wx:0,wy:0};
+const inp={l:false,r:false,u:false,dn:false,ff:false,tk:false,rw:false,drag:0,raw:0,ry:0,id:null,fid:null,tid:null,lx:0,ax:0,ay:0,cx:0,dir:0,d0:0,th:0};
 const st=$('stick'),pad=$('pad'),fb=$('fire'),winke=document.querySelectorAll('.wink'),hud=$('hud');
 const show=(...ids)=>{for(const i of['hud','menu','end','film','how'])$(i).hidden=!ids.includes(i);hud.classList.remove('how','home');$('oben').hidden=!(ids.includes('hud')||ids.includes('end'))||ids.includes('how')};
 function reset(){$('nochmal').hidden=true;if(crash)crash.end();if(fin)home.end(fin);home.reset();auftrag.reset();crash=fin=null;me.g.visible=blob.visible=true;me.piv.rotation.set(0,0,0);welt.aufstellen();flying=[];slow=1;shake=0;camH=S.START.h;camD=6;camY=null}
@@ -244,7 +244,7 @@ const steer=()=>{const k2=(inp.r?1:0)-(inp.l?1:0);if(k2)return k2;if(!coarse)ret
 // Die Physik macht aus Trick plus Lenken über .3 eine seitliche Schraube. Die gibt es im Spiel nicht mehr, deshalb bleibt das Lenken in diesem Moment darunter
 const lenk=()=>{const s=steer();return inp.tk||p.tb>0?clamp(s,-.3,.3):s};
 const fire=()=>inp.u||inp.ff,brake=()=>inp.dn||inp.ry>.86&&Math.abs(inp.raw)<.75;
-const knob=()=>{if(!coarse)return;const on=inp.id!==null&&pref.m==='joy',h=on?hud.getBoundingClientRect():null;st.classList.toggle('on',on);st.style.left=on?inp.ax-h.left-56+'px':'';st.style.top=on?inp.ay-h.top-56+'px':'';st.style.bottom=st.style.right=on?'auto':'';st.firstElementChild.style.transform=`translate(${(on?inp.raw:0)*46}px,${(on?Math.max(0,inp.ry):0)*40}px)`;};
+const knob=()=>{if(!coarse)return;const on=inp.id!==null&&pref.m==='joy',h=on?hud.getBoundingClientRect():null;st.classList.toggle('on',on&&(Math.abs(inp.raw)>.12||inp.ry>.25));st.classList.toggle('da',on);st.style.left=on?inp.ax-h.left-56+'px':'';st.style.top=on?inp.ay-h.top-56+'px':'';st.style.bottom=st.style.right=on?'auto':'';st.firstElementChild.style.transform=`translate(${(on?inp.raw:0)*46}px,${(on?Math.max(0,inp.ry):0)*40}px)`;};
 const press=d=>{if(d!==inp.dir){inp.dir=d;inp.d0=p.t}pad.querySelectorAll('i').forEach((b,i)=>b.classList.toggle('on',d===(i?1:-1)))},lr=e=>{const b=pad.getBoundingClientRect();return e.clientX<b.left+b.width/2?-1:1};
 const ready=()=>mode==='rest',skip=()=>mode==='done'&&fin?.t>.8&&!!(endAt=.001); // Tippen im Finale zeigt sofort das Ergebnis
 const lauf=()=>['run','done','rest'].includes(mode);
@@ -254,23 +254,25 @@ addEventListener('keydown',e=>{const c=e.code,btn=e.target.tagName==='BUTTON';if
   if(mode==='run'){if(c==='ArrowLeft'||c==='KeyA')inp.l=true;else if(c==='ArrowRight'||c==='KeyD')inp.r=true;else if(c==='Space'||c==='ArrowUp'||c==='KeyW')inp.u=true;else if(c==='ArrowDown'||c==='KeyS')inp.dn=true;else if(c==='ShiftLeft'||c==='ShiftRight'||c==='KeyE')inp.tk=true;return}
   if(c!=='Space'&&c!=='Enter')return;if(skip())return;if(mode==='film'){endFilm();return}if(btn&&!['start','again'].includes(e.target.id))return;if(mode==='menu'&&!$('start').disabled&&!$('main').hidden||ready()){e.preventDefault();start()}});
 addEventListener('keyup',e=>{const c=e.code;if(c==='ArrowLeft'||c==='KeyA')inp.l=false;if(c==='ArrowRight'||c==='KeyD')inp.r=false;if(c==='Space'||c==='ArrowUp'||c==='KeyW'){inp.u=false;if(e.target.tagName==='BUTTON'&&mode==='run')e.preventDefault()}if(c==='ArrowDown'||c==='KeyS')inp.dn=false});
-// Wischen mit dem rechten Daumen: schnell nach oben springt. In der Luft gibt es nach oben einen zufälligen Frontflip, nach unten einen zufälligen Backflip. Zur Seite wird nur gelenkt.
+// Wischen geht auf dem ganzen Bildschirm, mit jedem Finger, auch mit dem Schubdaumen. Kein Knopf muss dafür getroffen werden: schnell nach oben springt. In der Luft gibt es nach oben einen zufälligen Frontflip, nach unten einen zufälligen Backflip. Zur Seite wird nur gelenkt.
 // Langsame Bewegungen lenken nur. Nach jedem Wisch muss der Finger kurz abbremsen oder umkehren, erst dann zählt der nächste
 const luft=()=>p.air&&(p.js||p.ab>.15);
-function wisch(e){const L=inp.sp,t=e.timeStamp;L.push({t,x:e.clientX,y:e.clientY});while(L.length>2&&L[1].t<t-110)L.shift();const dx=e.clientX-L[0].x,dy=e.clientY-L[0].y,W=[44,35,27][pref.feel];
-  if(!inp.scharf){if(Math.hypot(dx,dy)<12||dx*inp.wx+dy*inp.wy<0)inp.scharf=true;return}
+const finger=new Map(); // je Finger: letzte Punkte, Anfang, bereit für den nächsten Wisch
+const auf=e=>{const s={t:e.timeStamp,x:e.clientX,y:e.clientY};finger.set(e.pointerId,{sp:[s],st:s,scharf:true,wx:0,wy:0})};
+function wisch(e,F){const L=F.sp,t=e.timeStamp;L.push({t,x:e.clientX,y:e.clientY});while(L.length>2&&L[1].t<t-110)L.shift();const dx=e.clientX-L[0].x,dy=e.clientY-L[0].y,W=[44,35,27][pref.feel];
+  if(!F.scharf){if(Math.hypot(dx,dy)<12||dx*F.wx+dy*F.wy<0)F.scharf=true;return}
   const oben=-dy>W&&-dy>Math.abs(dx)*.8,unten=luft()&&dy>W*1.4&&dy>Math.abs(dx);
-  if(oben||unten){inp.tk=true;inp.rw=!oben;inp.scharf=false;inp.wx=dx;inp.wy=dy;L.splice(0,L.length-1)}}
-addEventListener('pointerdown',e=>{if(e.target.closest('#sound,#oben,#nochmal,.card,.seg,#howgo'))return;if(mode==='film'){film.tipp=true;return}if(skip())return;if(mode==='menu'){inp.tid=e.pointerId;inp.lx=e.clientX;return}if(mode!=='run'||paused)return;e.preventDefault();
+  if(oben||unten){inp.tk=true;inp.rw=!oben;F.scharf=false;F.wx=dx;F.wy=dy;L.splice(0,L.length-1)}}
+addEventListener('pointerdown',e=>{if(mode==='run'&&!paused&&e.pointerType==='touch'&&!e.target.closest('.card,.seg'))auf(e);if(e.target.closest('#sound,#oben,#nochmal,.card,.seg,#howgo'))return;if(mode==='film'){film.tipp=true;return}if(skip())return;if(mode==='menu'){inp.tid=e.pointerId;inp.lx=e.clientX;return}if(mode!=='run'||paused)return;e.preventDefault();
   const near=b=>{const q=b.getBoundingClientRect();return!b.hidden&&Math.hypot(e.clientX-q.left-q.width/2,e.clientY-q.top-q.height/2)<q.width/2+14};
   if(near(fb)||e.pointerType==='touch'&&e.clientX<innerWidth*.4&&e.clientY>innerHeight*.3){inp.ff=true;inp.fid=e.pointerId;return}
-  if(e.pointerType!=='touch'||e.clientX<innerWidth*.4||inp.id!==null)return;inp.id=e.pointerId;inp.ax=inp.cx=e.clientX;inp.ay=e.clientY;inp.drag=inp.raw=inp.ry=0;inp.th=p.h;inp.sp=[{t:e.timeStamp,x:e.clientX,y:e.clientY}];inp.scharf=true;inp.st=inp.sp[0];if(pref.m==='btn')press(lr(e));knob()});
+  if(e.pointerType!=='touch'||e.clientX<innerWidth*.4||inp.id!==null)return;inp.id=e.pointerId;inp.ax=inp.cx=e.clientX;inp.ay=e.clientY;inp.drag=inp.raw=inp.ry=0;inp.th=p.h;if(pref.m==='btn')press(lr(e));knob()});
 // Das Replay endet beim Loslassen. Danach kurz gesperrt, sonst drückt derselbe Tipp gleich den Knopf, der darunter auftaucht
 addEventListener('pointerup',()=>{if(mode!=='film'||!film?.tipp)return;for(const i of['menu','end']){$(i).classList.add('zu');setTimeout(()=>$(i).classList.remove('zu'),400)}endFilm()});
-addEventListener('pointermove',e=>{if(mode==='menu'&&e.pointerId===inp.tid){turn-=(e.clientX-inp.lx)*.012;inp.lx=e.clientX;return}if(e.pointerId!==inp.id)return;wisch(e);const dy=e.clientY-inp.ay;if(dy<-20)inp.ay=e.clientY+20;if(dy>74)inp.ay=e.clientY-74;inp.ry=clamp((e.clientY-inp.ay)/70,-1,1);if(pref.m==='btn'){press(lr(e));return}const mx=e.clientX-inp.cx;inp.cx=e.clientX;if(pref.m==='drag'){inp.th-=mx*PULL[pref.feel];return}
+addEventListener('pointermove',e=>{if(mode==='menu'&&e.pointerId===inp.tid){turn-=(e.clientX-inp.lx)*.012;inp.lx=e.clientX;return}const F=finger.get(e.pointerId);if(F&&mode==='run')wisch(e,F);if(e.pointerId!==inp.id)return;const dy=e.clientY-inp.ay;if(dy<-20)inp.ay=e.clientY+20;if(dy>74)inp.ay=e.clientY-74;inp.ry=clamp((e.clientY-inp.ay)/70,-1,1);if(pref.m==='btn'){press(lr(e));return}const mx=e.clientX-inp.cx;inp.cx=e.clientX;if(pref.m==='drag'){inp.th-=mx*PULL[pref.feel];return}
   const Q=JOY[pref.feel],d=e.clientX-inp.ax;if(Math.abs(d)>Q)inp.ax=e.clientX-Math.sign(d)*Q;inp.raw=clamp(d/Q,-1,1);inp.drag=soft(inp.raw);knob()});
-for(const t of['pointerup','pointercancel'])addEventListener(t,e=>{if(e.pointerId===inp.tid)inp.tid=null;if(e.pointerId===inp.fid){inp.ff=false;inp.fid=null}if(e.pointerId===inp.id){if(t==='pointerup'&&inp.scharf){const dt=e.timeStamp-inp.st.t,dx=e.clientX-inp.st.x,dy=e.clientY-inp.st.y;if(dt<170&&-dy>18&&-dy>Math.abs(dx)){inp.tk=true;inp.rw=false}}inp.id=null;inp.drag=inp.raw=inp.ry=0;press(0)}knob()});
-const los=()=>{Object.assign(inp,{l:false,r:false,u:false,dn:false,ff:false,tk:false,drag:0,raw:0,ry:0,id:null,fid:null});press(0);knob()};
+for(const t of['pointerup','pointercancel'])addEventListener(t,e=>{const F=finger.get(e.pointerId);finger.delete(e.pointerId);if(F&&t==='pointerup'&&F.scharf&&mode==='run'){const dt=e.timeStamp-F.st.t,dx=e.clientX-F.st.x,dy=e.clientY-F.st.y;if(dt<170&&-dy>18&&-dy>Math.abs(dx)){inp.tk=true;inp.rw=false}}if(e.pointerId===inp.tid)inp.tid=null;if(e.pointerId===inp.fid){inp.ff=false;inp.fid=null}if(e.pointerId===inp.id){inp.id=null;inp.drag=inp.raw=inp.ry=0;press(0)}knob()});
+const los=()=>{finger.clear();Object.assign(inp,{l:false,r:false,u:false,dn:false,ff:false,tk:false,drag:0,raw:0,ry:0,id:null,fid:null});press(0);knob()};
 addEventListener('blur',los);
 addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('touchmove',e=>{if(!e.target.closest?.('#list,#tiles,#cats,.card'))e.preventDefault()},{passive:false});
@@ -304,14 +306,14 @@ $('tday').onclick=()=>{board.tab=DAY;drawBoard()};$('yday').onclick=()=>{board.t
 $('toMenu').onclick=e=>{e.currentTarget.blur();toPanel('look')};$('endBoard').onclick=e=>{e.currentTarget.blur();toPanel('board')};
 $('nick2').oninput=e=>{look.name=e.target.value.trim().slice(0,14);keepLook()};$('signgo').onclick=()=>{if(!look.name){$('nick2').focus();return}$('nick').value=look.name;$('sign').hidden=true;eng();post();drawBoard()};
 $('start').onclick=e=>{e.currentTarget.blur();start()};$('again').onclick=e=>{e.currentTarget.blur();start()};$('replay').onclick=e=>{e.currentTarget.blur();startFilm(last.log)};
-$('sound').classList.toggle('off',snd.stumm());$('sound').onclick=e=>{e.currentTarget.blur();$('sound').classList.toggle('off',snd.schalten())};
+$('sound').classList.toggle('off',snd.stumm());$('sound').onclick=e=>{if(e.detail&&gewischt(e))return;e.currentTarget.blur();$('sound').classList.toggle('off',snd.schalten())};
 // Steuerung erklären: beim ersten Mal von selbst, danach über den Knopf
 let how=read('feierabend:how3')==='1';
 function showHow(){show('hud','how');hud.classList.add('how');drawPref()}
 function drawPref(){for(const b of document.querySelectorAll('#how [data-m]'))b.setAttribute('aria-pressed',b.dataset.m===pref.m);for(const b of document.querySelectorAll('#how [data-f]'))b.setAttribute('aria-pressed',+b.dataset.f===pref.feel);
   st.hidden=!coarse||pref.m!=='joy';pad.hidden=!coarse||pref.m!=='btn';$('zug').hidden=!coarse||pref.m!=='drag';fb.hidden=!coarse;
   $('howlinks').textContent=t('Halten gibt Schub, egal wo');
-  $('howtxt').textContent=t(pref.m==='btn'?'Pfeil halten lenkt.':pref.m==='drag'?'Ziehen lenkt.':'Auflegen und lenken.')+' '+t('Hochwischen springt. In der Luft gibt hoch einen Frontflip, runter einen Backflip. Langsam runterziehen bremst');for(const w of winke)w.textContent=t('▲ Sprung')}
+  $('howtxt').textContent=t(pref.m==='btn'?'Pfeil halten lenkt.':pref.m==='drag'?'Ziehen lenkt.':'Auflegen und lenken.')+' '+t('Hochwischen springt, egal wo auf dem Bildschirm. In der Luft gibt hoch einen Frontflip, runter einen Backflip. Langsam runterziehen bremst');for(const w of winke)w.textContent=t('▲ Sprung')}
 for(const b of document.querySelectorAll('#how .seg button'))b.onclick=()=>{if(b.dataset.m)pref.m=b.dataset.m;else pref.feel=+b.dataset.f;try{localStorage.setItem('feierabend:steer',JSON.stringify(pref))}catch(e){}drawPref()};
 $('endHow').onclick=e=>{e.currentTarget.blur();showHow()};$('endHow').hidden=!coarse;drawPref();
 $('howgo').onclick=e=>{e.currentTarget.blur();how=true;write('feierabend:how3','1');start()};$('howto').onclick=()=>showHow();$('howto').hidden=!coarse;$('keys').hidden=coarse;drawBest();
@@ -319,9 +321,11 @@ function pause(on){paused=on;$('pause').hidden=!on;if(on)los();prev=performance.
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(mode==='run')pause(true);snd.mix(0,false,true)}snd.ruhe(document.hidden);prev=performance.now()});
 $('goon').onclick=e=>{e.currentTarget.blur();snd.audio();pause(false)};$('redo').onclick=e=>{e.currentTarget.blur();pause(false);start()};
 // Neustart und Menü oben rechts. Reagiert auf das Loslassen statt auf „click“: den schickt das iPhone nicht, solange ein anderer Finger auf dem Bildschirm liegt
-function tipp(b,f){b.addEventListener('pointerup',e=>{const r=b.getBoundingClientRect();if(e.clientX>=r.left-6&&e.clientX<=r.right+6&&e.clientY>=r.top-6&&e.clientY<=r.bottom+10){b.blur();f()}});b.addEventListener('click',e=>{if(!e.detail){b.blur();f()}})}
+// Wer über den Knopf wischt statt zu tippen, löst ihn nicht aus
+let ab=[0,0];addEventListener('pointerdown',e=>{ab=[e.clientX,e.clientY]},true);const gewischt=e=>Math.hypot(e.clientX-ab[0],e.clientY-ab[1])>16;
+function tipp(b,f){let x=0,y=0;b.addEventListener('pointerdown',e=>{x=e.clientX;y=e.clientY});b.addEventListener('pointerup',e=>{if(Math.hypot(e.clientX-x,e.clientY-y)>16)return;const r=b.getBoundingClientRect();if(e.clientX>=r.left-6&&e.clientX<=r.right+6&&e.clientY>=r.top-6&&e.clientY<=r.bottom+10){b.blur();f()}});b.addEventListener('click',e=>{if(!e.detail){b.blur();f()}})}
 function heim(){if(paused)pause(false);verlassen();news=[];los();snd.mix(0,false,true);toPanel('main')}
-const neustart=()=>{const h={ff:inp.ff,fid:inp.fid,id:inp.id};if(paused)pause(false);start();if(mode==='run')Object.assign(inp,h)};tipp($('neu'),neustart);tipp($('nochmal'),neustart);tipp($('heim'),heim);$('pheim').onclick=e=>{e.currentTarget.blur();heim()};
+const neustart=()=>{const h={ff:inp.ff,fid:inp.fid,id:inp.id},m=[...finger];if(paused)pause(false);start();if(mode==='run'){Object.assign(inp,h);for(const [k,v] of m)finger.set(k,v)}};tipp($('neu'),neustart);tipp($('nochmal'),neustart);tipp($('heim'),heim);$('pheim').onclick=e=>{e.currentTarget.blur();heim()};
 
 /* ---------- Fahrer und Kamera ---------- */
 const eye=new V,tgt=new V,nz=new V,dv=new V,tmp=new V;
