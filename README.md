@@ -98,3 +98,7 @@ Feste Karten an besonderen Tagen stehen in `SONDER` in `public/karten.js`.
 1. `node tools/reel/feldweg.mjs weihnacht 0 1 aus.json` simuliert Könner und Hobbyfahrer auf allen Wegen, `feldbau.mjs` stellt daraus 200 Fahrer mit Namen und Aussehen zusammen (`feld-weihnacht.json`).
 2. `drehbuchtag.py` enthält Einstellungen und Sprechertext. Liegen `stimme.mp3` und `stimme.json` (Beginn und Ende je Zeile) im Arbeitsordner, richtet sich der Schnitt nach der Aufnahme.
 3. Testserver starten, `reeltag.py info`, `tontag.py`, `reeltag.py film 0 99999 bild.mp4`, danach Bild und Ton zusammenfügen.
+
+## Doku-Reel: wie die Bestzeit über den Tag fällt
+
+`feldweg.mjs` simuliert Fahrten, `feldbaudoku.mjs` wählt sechs Bestzeiten, zwei Stürze und das übrige Feld (`feld-doku.json`), `drehbuchdoku.py` enthält Einstellungen, Uhrzeiten und Sprechertext. Danach `reeldoku.py info`, `tondoku.py`, `reeldoku.py film 0 99999 bild.mp4`. Untertitel gibt es keine. Mit `stimme.mp3` und `stimme.json` im Arbeitsordner richtet sich der Schnitt nach der Aufnahme. Alle Fahrer und Uhrzeiten sind simuliert.
