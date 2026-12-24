@@ -67,11 +67,13 @@ Jeder Lauf kommt als Protokoll der Lenkbewegungen an und wird nachgefahren. Es z
 
 ## Fahrtempo
 
-`FAHRT` in `public/sim.js` (zurzeit 0.8) drosselt das Fahren auf allen Karten gleichmäßig. Schwerkraft, Absprung und Flips bleiben unverändert. Nach einer Änderung jede Karte neu einfahren (`npm run karte <id>`) und `FASSUNG` in `public/karten.js` um eins erhöhen: Dann beginnen neue Bestenlisten, denn alte Protokolle passen nicht mehr zur Physik. Auch `tools/reel/feld.json` und `laeufe.json` stammen noch aus Fassung 1.
+`FAHRT` in `public/sim.js` (zurzeit 0.8) drosselt das Fahren auf allen Karten gleichmäßig. Schwerkraft, Absprung und Flips bleiben unverändert. Nach einer Änderung jede Karte neu einfahren (`npm run karte <id>`) und `FASSUNG` in `public/karten.js` um eins erhöhen: Dann beginnen neue Bestenlisten, denn alte Protokolle passen nicht mehr zur Physik. Auch `tools/reel/feld.json` und `laeufe.json` stammen noch aus Fassung 1. Wird nur eine Karte umgebaut, bekommt sie in `KARTEN` eine eigene höhere `fassung`, dann beginnt nur ihre Bestenliste neu.
 
 ## Checkpoints
 
 Eine Karte kann `CPS` angeben: Punkte, die man der Reihe nach durchfahren muss, bevor zu Hause die Tür aufgeht. An jedem wird der Fahrer fotografiert, am Fahrer selbst hängt nichts. Je Punkt: `x, z, r` (Umkreis, Höhe egal), `kurz` (Liste oben im Bild und Bildunterschrift), `name` und `spruch` (Einblendung, `{0}` = Tempo), `zeichen` (Marke am Himmel, gemalt in `game.js`), `farbe`, `foto` (Platz der Kamera: x, Höhe über dem Boden, z) und `art` (`oma` = bunt mit Daumen im Bild, `blitzer` = schwarz-weiß mit Messzeile). `TUER` sind die Sprüche, wenn etwas fehlt. Die Fotos hängen im Finale über der Couch und landen im Bild zum Teilen. Ohne `CPS` bleibt alles wie bisher.
+
+Schneehaufen (`HAUFEN`, zurzeit nur im Weihnachtsdorf) gehören zum Boden statt zu den Rampen: `ground()` rechnet sie ein, `kahl()` ist der Boden ohne sie. Dadurch haben sie keine Seitenwände und man kommt aus jeder Richtung hinauf. Der Bauplan setzt sie mit `haufenAn(ax,az,bx,bz,hoch,r)`: Grat von a nach b, Höhe des Grats, Auslauf in Metern.
 
 Bei solchen Karten ist jede Bahn in `PRUEFEN.bahnen` eine Liste von Wegpunkten vom Start bis nach Hause. `ABSPRUNG` legt fest, wie gut man aus einem Belag hochkommt (Tiefschnee halb so gut).
 

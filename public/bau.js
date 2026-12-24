@@ -24,7 +24,7 @@ export function bauen(K,bild0,licht){
 
   /* ---------- Bauen: alles landet in Kacheln ---------- */
   const KA=LOOK.kachel||64,chunks={},acc=(x,z,g)=>chunks[Math.floor(x/KA)+','+Math.floor(z/KA)+(g?typeof g==='string'?g:'g':'s')]||=g==='k'?new Schatten:typeof g==='string'&&g!=='d'?new Fassade:new Acc,W=(x,y,z)=>new V(x,y,z),quad=K.quad;
-  const gy=S.ground,place=(x,z,y=gy(x,z),yaw=0)=>{const F=new T.Matrix4().makeRotationY(yaw).setPosition(x,y,z);return(g,p,s,c,r,gl)=>acc(x,z,gl).geo(base[g],F.clone().multiply(mat4(p,s,r)),c)};
+  const gy=S.M.kahl||S.ground,place=(x,z,y=gy(x,z),yaw=0)=>{const F=new T.Matrix4().makeRotationY(yaw).setPosition(x,y,z);return(g,p,s,c,r,gl)=>acc(x,z,gl).geo(base[g],F.clone().multiply(mat4(p,s,r)),c)};
   const flat=(x0,x1,z0,z1,y,c,g)=>quad(acc((x0+x1)/2,(z0+z1)/2,g),W(x0,y,z0),W(x0,y,z1),W(x1,y,z1),W(x1,y,z0),c);
   const board=(str,x,y,z,w,h,bg,fg,yaw)=>{const m=text(str,w,h,bg,fg);m.position.set(x,y,z);m.rotation.y=yaw;scene.add(m);return m}; // yaw -90°: lesbar für alle, die nach Osten fahren
   const EAST=-Math.PI/2,WEST=Math.PI/2;
@@ -96,6 +96,6 @@ export function bauen(K,bild0,licht){
   const [GX,GZ]=S.M.size,[QX,QZ]=S.M.mitte||[0,0],MW=680,k0=MW/GX,MH=Math.round(GZ*k0),sx=x=>MW/2+(x-QX)*k0,sz=z=>MH/2+(z-QZ)*k0,base2=document.createElement('canvas'),SW=336,SH=Math.round(SW*MH/MW);base2.width=MW;base2.height=MH;
   { const c=base2.getContext('2d');bild.plan(c,{sx,sz,k:k0,MW,MH,rc:(b,f)=>{c.fillStyle=f;c.fillRect(sx(b[0]),sz(b[2]),(b[1]-b[0])*k0,(b[3]-b[2])*k0)}});c.restore() }
   // Verkehr und Kleinkram an ihren Platz
-  const fahren=t=>S.CARS.forEach((c,i)=>{const q=c.at(t),m=cars[i];m.position.set(q.x,(c.hang?gy(q.x,q.z):q.y||0)+.05,q.z);if(c.hang){const e=2;m.rotation.order='YXZ';m.rotation.x=-Math.atan((gy(q.x+q.dx*e,q.z+q.dz*e)-gy(q.x-q.dx*e,q.z-q.dz*e))/(2*e))}m.rotation.y=Math.atan2(q.dx,q.dz)});
+  const fahren=t=>S.CARS.forEach((c,i)=>{const q=c.at(t),m=cars[i];m.position.set(q.x,(c.hang?S.ground(q.x,q.z):q.y||0)+.05,q.z);if(c.hang){const e=2;m.rotation.order='YXZ';m.rotation.x=-Math.atan((S.ground(q.x+q.dx*e,q.z+q.dz*e)-S.ground(q.x-q.dx*e,q.z-q.dz*e))/(2*e))}m.rotation.y=Math.atan2(q.dx,q.dz)});
   const aufstellen=()=>{props.forEach((m,i)=>{const o=S.PROP[i];m.visible=true;m.position.set(o.x,o.y??gy(o.x,o.z),o.z);m.rotation.set(0,o.a,0)});cans.forEach(c=>c.visible=true)};
-  return{LOOK,boden,sky,sight,tiles,props,cans,cars,home,bild,gy,fahren,aufstellen,plan:{bild:base2,MW,MH,SW,SH,sx,sz,GX}}}
+  return{LOOK,boden,sky,sight,tiles,props,cans,cars,home,bild,gy:S.ground,fahren,aufstellen,plan:{bild:base2,MW,MH,SW,SH,sx,sz,GX}}}

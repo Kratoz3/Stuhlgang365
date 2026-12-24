@@ -1,7 +1,7 @@
 // Das Spiel: Bild, Kamera, Steuerung, Menüs, Bestenliste. Fahrphysik steht in sim.js, die Karten in karten/, der Baukasten für die Welt in bau.js.
 import * as S from './sim.js';
 import {clamp,lerp,ease,enc,dec,resim,ZU_LANG} from './sim.js';
-import {KARTEN,TESTPHASE,mapOf,nameOf,wahl,zaehlt,botNr} from './karten.js';
+import {KARTEN,TESTPHASE,FASSUNG,fassung,mapOf,nameOf,wahl,zaehlt,botNr} from './karten.js';
 import {bauen} from './bau.js';
 import {fahrer} from './fahrer.js';
 import {crash as ragdoll} from './puppe.js';
@@ -34,7 +34,7 @@ const KARTE=wahl(WUNSCH,DAY),ZAEHLT=zaehlt(KARTE,DAY),[plan,kulisse]=await Promi
 const bot=resim(plan.BOTS[botNr(DAY,plan.BOTS.length)][0]);
 
 /* ---------- Speicher nur in diesem Browser ---------- */
-const KEY='feierabend:5:'+DAY+':'+KARTE;let save={tries:0,best:null,rec:null,ways:[],up:null};
+const KEY='feierabend:5:'+DAY+':'+KARTE+(fassung(KARTE)>FASSUNG?'~'+fassung(KARTE):'');let save={tries:0,best:null,rec:null,ways:[],up:null};
 try{save=Object.assign(save,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 try{for(const k of Object.keys(localStorage))if(/^feierabend:(\d:|offen:|stadt$|karte$|how$|reelend$)/.test(k)&&!k.startsWith('feierabend:5:'+DAY))localStorage.removeItem(k)}catch(e){}
 // Der beste Lauf je Karte bleibt über den Tag hinaus erhalten. Nach einem Umbau der Karte passt er vielleicht nicht mehr, dann fliegt er raus

@@ -1,6 +1,6 @@
 // Server für das Spiel: prüft Läufe, führt Bestenliste und Serien. Läuft als Cloudflare Worker mit D1-Datenbank.
 import * as S from '../public/sim.js';
-import {wahl, zaehlt, botNr, KARTEN, FASSUNG} from '../public/karten.js';
+import {wahl, zaehlt, botNr, KARTEN, fassung} from '../public/karten.js';
 import {LADEN} from './karten.js';
 import {OPT, LK, owns} from '../public/items.js';
 import {SEITE} from '../public/sprache.js';
@@ -57,9 +57,9 @@ const karteVon = (wunsch, day) => { const k = wahl(wunsch, day); return zaehlt(k
 const botOf = (plan, day) => plan.BOTS[botNr(day, plan.BOTS.length)][1];
 const tops = new Map();
 // In der Datenbank hängt an der Karte die Fassung der Physik, damit alte Läufe nicht gegen neue antreten
-const db = karte => karte + '~' + FASSUNG;
+const db = karte => karte + '~' + fassung(karte);
 // Für die Verwaltung: aktuelle Läufe heißen dort schlicht wie die Karte, ältere „karte~1“
-const lesbar = k => k.endsWith('~' + FASSUNG) ? k.slice(0, -String(FASSUNG).length - 1) : k.includes('~') ? k : k + '~1', roh = k => k.endsWith('~1') ? k.slice(0, -2) : k.includes('~') ? k : db(k);
+const lesbar = k => k === db(k.split('~')[0]) ? k.split('~')[0] : k.includes('~') ? k : k + '~1', roh = k => k.endsWith('~1') ? k.slice(0, -2) : k.includes('~') ? k : db(k);
 async function top(env, day, karte) {
   const id = day + karte, c = tops.get(id); if (c && Date.now() - c.at < 5000) return c.v;
   const [a, b] = await env.DB.batch([

@@ -1,14 +1,16 @@
 // Bauplan der Karte „Weihnachtsdorf“: stellt Schanze, Häuser, Brücken, Viadukt, Buden, Bäume und Kleinkram auf. Läuft nur beim Entwickeln (npm run karte weihnacht),
 // das Ergebnis landet in public/karten/weihnacht-daten.js. Gelände und feste Maße stehen in public/karten/weihnacht.js.
 import {PI,TAU,clamp,lerp,rng,box,ramp,pick,MASS} from '../../public/sim.js';
-import {TOP,X0,PLATTE,natur,ground,START,HOME,CPS,BOB,BB,bobX,flussX,flussY,FB,SEE,SX,ZU,SP,TISCHZ,VX,VZ,HV,MARKT,BAUM,WAND,BRUECKEN,PISTE,GLEIS,aufBob,aufWeg,aufPiste,aufSpur} from '../../public/karten/weihnacht.js';
-export const SOLID=[],RAMP=[],ROUND=[],PROP=[],CAN=[],PAD=[];
-const R=rng(2412),R2=rng(24),g=ground,SPERR=[],sperr=(a,b,c,d,m=1)=>SPERR.push([a-m,b+m,c-m,d+m]),zu=(x,z,m=1.2)=>SPERR.some(q=>x>q[0]-m&&x<q[1]+m&&z>q[2]-m&&z<q[3]+m);
+import {TOP,X0,PLATTE,natur,kahl,ground,haufen,START,HOME,CPS,BOB,BB,bobX,flussX,flussY,FB,SEE,SX,ZU,SP,TISCHZ,VX,VZ,HV,MARKT,BAUM,WAND,BRUECKEN,PISTE,GLEIS,aufBob,aufWeg,aufPiste,aufSpur} from '../../public/karten/weihnacht.js';
+export const SOLID=[],RAMP=[],ROUND=[],PROP=[],CAN=[],PAD=[],HAUFEN=[];
+const R=rng(2412),R2=rng(24),g=kahl,SPERR=[],sperr=(a,b,c,d,m=1)=>SPERR.push([a-m,b+m,c-m,d+m]),zu=(x,z,m=1.2)=>SPERR.some(q=>x>q[0]-m&&x<q[1]+m&&z>q[2]-m&&z<q[3]+m);
 const put=(k,x,z,y,a=R2()*TAU,r)=>PROP.push({k,x,z,r:r||.6,m:MASS[k],a,...(y===undefined?{}:{y})});
 const ecken=(a,b,c,d)=>[g(a,c),g(b,c),g(a,d),g(b,d),g((a+b)/2,(c+d)/2)],low=(...q)=>Math.min(...ecken(...q)),high=(...q)=>Math.max(...ecken(...q));
 // Ketten aus Platten: einmal quer nach Osten, einmal nach Süden
 const ketteX=(x0,x1,n,z0,z1,H,k,o={})=>{for(let i=0;i<n;i++){const a=lerp(x0,x1,i/n),b=lerp(x0,x1,(i+1)/n);RAMP.push({...ramp(a,b,z0,z1,H(a),H(b),'x',k),y0:Math.min(H(a),H(b))-(o.dick||1),c:i,...o})}};
 const ketteZ=(z0,z1,n,x0,x1,H,k,o={})=>{for(let i=0;i<n;i++){const a=lerp(z0,z1,i/n),b=lerp(z0,z1,(i+1)/n);RAMP.push({...ramp(x0,x1,a,b,H(a),H(b),'z',k),y0:Math.min(H(a),H(b))-(o.dick||1),c:i,...o})}};
+// Schneehaufen mit Grat von a nach b. hoch = Höhe des Grats, r = so weit läuft er aus (ohne Angabe passend zur Höhe, damit er nie zu steil wird)
+const haufenAn=(ax,az,bx,bz,hoch,r)=>{const h=hoch-Math.min(g(ax,az),g(bx,bz),g((ax+bx)/2,(az+bz)/2));r??=clamp(h*2.75,10,20);HAUFEN.push({ax,az,bx,bz,r,y:hoch});sperr(Math.min(ax,bx)-r,Math.max(ax,bx)+r,Math.min(az,bz)-r,Math.max(az,bz)+r,0)};
 const tempo=(x,z,dx,dz,y)=>{const l=Math.hypot(dx,dz);PAD.push({x,z,r:3.2,dx:dx/l,dz:dz/l,...(y===undefined?{}:{y})})},loescher=(x,z,y=g(x,z))=>CAN.push({x,z,y});
 for(const c of CPS)sperr(c.x-c.r,c.x+c.r,c.z-c.r,c.z+c.r,3);
 /* ---------- Bergstation und Start ---------- */
@@ -26,19 +28,20 @@ tempo(SX,34,.15,1);tempo(-446,102,.5,1);tempo(-384,166,1,.45);
 /* ---------- Bobbahn und Piste ---------- */
 for(const z of[-140,-90,-40,10,85,130])tempo(bobX(z),z,(bobX(z+2)-bobX(z-2))/4,1);for(const z of[-115,-10,100])loescher(bobX(z),z);
 {const L=[];for(let i=0;i<PISTE.length-1;i++)L.push([(PISTE[i][0]+PISTE[i+1][0])/2,(PISTE[i][1]+PISTE[i+1][1])/2,PISTE[i+1][0]-PISTE[i][0],PISTE[i+1][1]-PISTE[i][1]]);L.forEach(([x,z,a,b],i)=>i%2?tempo(x,z,a,b):loescher(x,z));tempo(-300,199.5,1,.08);
-  // Schneeschanzen auf der Piste, eine nach Süden, eine nach Osten
-  RAMP.push({...ramp(-613,-597,-14,2,g(-605,-14)-.05,g(-605,2)+4.2,'z','schnee'),y0:low(-613,-597,-14,2)-3},{...ramp(-420,-404,172,186,g(-420,179)-.05,g(-404,179)+4.4,'x','schnee'),y0:low(-420,-404,172,186)-3});sperr(-613,-597,-24,2);sperr(-430,-404,172,186)}
+  // Zwei Schneehaufen mitten auf der Piste
+  haufenAn(-608,-3,-602,-3,g(-605,-3)+4,12);haufenAn(-409,176,-409,182,g(-409,179)+4.2,12.5)}
 /* ---------- Häuser ---------- */
 let nr=0;function haus(x0,x1,z0,z1,h,first,o={}){const y=high(x0,x1,z0,z1)+h;SOLID.push({...box(x0,x1,z0,z1,y,o.k||'haus',low(x0,x1,z0,z1)-3),c:nr++,first:first||'flach'});sperr(x0,x1,z0,z1);
   if(first){const e=.5,q=first==='x'?(z1-z0)/2+e:(x1-x0)/2+e,r=q*(o.steil||.42),a=y-.25;if(first==='x')RAMP.push({...ramp(x0-e,x1+e,z0-e,(z0+z1)/2,a,a+r,'z','giebel'),y0:a-.35,c:nr-1},{...ramp(x0-e,x1+e,(z0+z1)/2,z1+e,a+r,a,'z','giebel'),y0:a-.35,c:nr-1});
     else RAMP.push({...ramp(x0-e,(x0+x1)/2,z0-e,z1+e,a,a+r,'x','giebel'),y0:a-.35,c:nr-1},{...ramp((x0+x1)/2,x1+e,z0-e,z1+e,a+r,a,'x','giebel'),y0:a-.35,c:nr-1})}return y}
-// Schneewehe vor einem Haus: d = Richtung, in die sie ansteigt
-const wehe=(x,z,d,y,b=4)=>{const l=14;if(d==='n')RAMP.push({...ramp(x-b,x+b,z,z+l,y,g(x,z+l)-.05,'z','schnee'),y0:low(x-b,x+b,z,z+l)-3}),sperr(x-b,x+b,z,z+l+4);
-  if(d==='s')RAMP.push({...ramp(x-b,x+b,z-l,z,g(x,z-l)-.05,y,'z','schnee'),y0:low(x-b,x+b,z-l,z)-3}),sperr(x-b,x+b,z-l-4,z);if(d==='o')RAMP.push({...ramp(x-l,x,z-b,z+b,g(x-l,z)-.05,y,'x','schnee'),y0:low(x-l,x,z-b,z+b)-3}),sperr(x-l-4,x,z-b,z+b)};
 const XB=[[-180,-125],[-105,-53],[62,108],[133,186]],ZB=[[177,234],[70,146],[-24,50],[-114,-44],[-190,-134]],OFFEN=new Set(['0,2','1,0','2,3','3,1']),PLAETZE=[];
-XB.forEach(([a,b],i)=>ZB.forEach(([c,d],j)=>{if(OFFEN.has(i+','+j)){PLAETZE.push([a,b,c,d]);return}const n=d-c>70?3:2,t=(d-c-(n-1)*5)/n,m=Math.round((b-a)/16),w=(b-a)/m,hinten=[],rampe=new Set([(i*2+j)%m,...(R()<.4?[(i+j*2+1)%m]:[])]);for(let r=0;r<n;r++){const z0=c+r*(t+5),z1=z0+t;for(let k=0;k<m;k++){if(R()<.1&&!(r===n-2&&rampe.has(k)))continue;const v=R(),first=r===n-2&&rampe.has(k)?v<.6?'x':'':v<.5?'x':v<.72?'z':'';if(r===n-1&&rampe.has(k)){const h=hinten[k];if(h){wehe(a+(k+.5)*w,h.z1,'n',h.y+.4,3.6);continue}}const zz=z1-R()*1.2,y=haus(a+k*w,a+(k+1)*w-(R()<.3?2.6:.02),z0+R()*1.2,zz,first==='x'?4.6+R()*1.4:first?5+R()*1.4:6+R()*1.6,first);if(r===n-2)hinten[k]={z1:zz,y}}}}));
-// Auf den freien Plätzen: Schneeschanzen und Trampoline aus Heuballen
-PLAETZE.forEach(([a,b,c,d],i)=>{const x=(a+b)/2,z=(c+d)/2;RAMP.push({...ramp(x-7,x+7,z,z+15,g(x,z)+4.4,g(x,z+15)-.05,'z','schnee'),y0:low(x-7,x+7,z,z+15)-3});sperr(x-8,x+8,z-34,z+26);tempo(x,z+22,0,-1);loescher(x-14,z+4)});
+// Schneehaufen lehnen in den Blockecken an zwei Häusern zugleich: nach Süden am hinteren Haus, zur Seite am Nachbarn. So geht es von der Straße aus jeder Richtung aufs Dach
+XB.forEach(([a,b],i)=>ZB.forEach(([c,d],j)=>{if(OFFEN.has(i+','+j)){PLAETZE.push([a,b,c,d]);return}const n=d-c>70?3:2,t=(d-c-(n-1)*5)/n,m=Math.round((b-a)/16),w=(b-a)/m,B={},ecke=new Set([(i+j)%2?0:m-1,...(R()<.4?[(i+j)%2?m-1:0]:[])]);
+  for(let r=0;r<n;r++){const z0=c+r*(t+5),z1=z0+t;for(let k=0;k<m;k++){const frei=r===n-1&&ecke.has(k),hinten=r===n-2&&ecke.has(k),neben=r===n-1&&(ecke.has(k-1)||ecke.has(k+1));if(frei||R()<.1&&!hinten&&!neben)continue;const v=R(),first=hinten?v<.6?'x':'':neben?v<.5?'z':'':v<.5?'x':v<.72?'z':'';
+    const x0=a+k*w,x1=a+(k+1)*w-(R()<.3&&!neben?2.6:.02),q0=z0+R()*1.2,q1=z1-R()*1.2,e=hinten?g((x0+x1)/2,q1+1):neben?g(ecke.has(k-1)?x0-1:x1+1,q0+4):0,y=haus(x0,x1,q0,q1,hinten||neben?Math.max(3.1,e+4.7+R()*.9-high(x0,x1,q0,q1)):first?5+R()*1.4:6+R()*1.6,first);B[r+','+k]={x0,x1,z0:q0,z1:q1,y}}}
+  for(const k of ecke){const li=k===0,h=B[(n-2)+','+k],s=B[(n-1)+','+(li?1:k-1)],xi=li?a+w:a+k*w,xa=li?a:b;if(h)haufenAn(xi+(li?-1:1),h.z1+.7,xa+(li?6.5:-6.5),h.z1+.7,h.y+.3);if(s)haufenAn(li?s.x0-.7:s.x1+.7,s.z0+.5,li?s.x0-.7:s.x1+.7,Math.max(s.z0+8,s.z1-9),s.y+.3)}}));
+// Auf den freien Plätzen: Schneehaufen zum Drüberspringen
+PLAETZE.forEach(([a,b,c,d],i)=>{const x=(a+b)/2,z=(c+d)/2;haufenAn(x-4,z+6,x+4,z+5,g(x,z+6)+4.4,13);sperr(x-8,x+8,z-34,z+30);tempo(x,z+25,0,-1);loescher(x-19,z-8)});
 /* ---------- Kirche am Kirchplatz, alte Mühle ---------- */
 {const y=high(-276,-246,226,252);SOLID.push({...box(-276,-246,228,250,y+11,'kirche',low(-276,-246,228,250)-3)},{...box(-246,-234,233,245,y+30,'kirchturm',low(-246,-234,233,245)-3)});sperr(-278,-232,226,252);
   const m=high(236,258,-246,-226);SOLID.push({...box(236,260,-248,-228,m+9,'muehle',low(236,260,-248,-228)-3)});sperr(230,262,-250,-226)}
@@ -67,10 +70,10 @@ for(const [z,s] of[[90,-5],[-66,4],[20,6]]){const x=flussX(z)+s;RAMP.push({...ra
 /* ---------- See, Lebkuchenhäuser ---------- */
 for(const [x,z,a,b] of[[290,96,.5,1],[340,150,1,.25]])tempo(x,z,a,b);loescher(322,128);
 RAMP.push({...ramp(338,350,96,112,g(344,96)-.05,g(344,112)+3.6,'z','scholle'),y0:g(344,104)-2});sperr(336,352,84,113);
-{ let i=0;for(const [x,z,w,t,f] of[[478,-46,17,16,'x'],[500,-40,15,18,'x'],[488,-8,18,16,'x'],[514,2,16,18,'x'],[480,28,16,17,'x'],[506,40,17,18,'z'],[526,68,15,17,'x'],[488,84,16,16,'x'],[512,104,17,17,'x']]){const y=haus(x-w/2,x+w/2,z-t/2,z+t/2,4+i%3*.7,f,{k:'lebhaus',steil:.5});SOLID.at(-1).c=i++;if([0,2,4,7].includes(i-1))wehe(x,z-t/2,'s',y+.4,3.8)} }
-/* ---------- Schneeschanzen im freien Gelände ---------- */
+{ let i=0;for(const [x,z,w,t,f] of[[478,-46,17,16,'x'],[500,-40,15,18,'x'],[488,-8,18,16,'x'],[514,2,16,18,'x'],[480,28,16,17,'x'],[506,40,17,18,'z'],[526,68,15,17,'x'],[488,84,16,16,'x'],[512,104,17,17,'x']]){const y=haus(x-w/2,x+w/2,z-t/2,z+t/2,4+i%3*.7,f,{k:'lebhaus',steil:.5});SOLID.at(-1).c=i++;if([0,2,4,7].includes(i-1))haufenAn(x-4,z-t/2-.7,x+4,z-t/2-.7,y+.3)} }
+/* ---------- Schneehaufen im freien Gelände ---------- */
 for(const [x,z,d] of[[-400,150,'o'],[-300,130,'s'],[-560,-90,'s'],[-255,150,'s'],[420,130,'s'],[540,-10,'s'],[230,60,'s'],[400,180,'o'],[-340,-215,'o'],[300,196,'o'],[525,150,'o']]){if(zu(x,z,5)||aufBob(x-9,z)||aufBob(x+9,z)||aufBob(x,z))continue;
-  if(d==='s')RAMP.push({...ramp(x-5,x+5,z-13,z,g(x,z-13)-.05,g(x,z)+3.8,'z','schnee'),y0:low(x-5,x+5,z-13,z)-2}),sperr(x-5,x+5,z-20,z+3);else RAMP.push({...ramp(x-13,x,z-5,z+5,g(x-13,z)-.05,g(x,z)+3.8,'x','schnee'),y0:low(x-13,x,z-5,z+5)-2}),sperr(x-20,x+3,z-5,z+5)}
+  if(d==='s')haufenAn(x-2.5,z-3,x+2.5,z-3,g(x,z-3)+3.8,11.5);else haufenAn(x-3,z-2.5,x-3,z+2.5,g(x-3,z)+3.8,11.5)}
 /* ---------- Bäume ---------- */
 { const T=[],nahBob=(x,z)=>x<-205&&z>BOB[0]-14&&z<BOB[1]+14&&Math.abs(x-bobX(z))<19,gleis=(x,z)=>x>GLEIS[0][0]-6&&x<GLEIS[1][0]+6&&z>GLEIS[0][1]-6&&z<GLEIS[2][1]+6,
     pflanze=(n,x0,x1,z0,z1,ab,s0=.85,s1=.7)=>{for(let i=0,k=0;i<n&&k<n*9;k++){const x=lerp(x0,x1,R2()),z=lerp(z0,z1,R2());if(zu(x,z,3)||nahBob(x,z)||aufSpur(x,z)||aufSpur(x+4,z)||aufSpur(x-4,z)||aufPiste(x,z)||aufPiste(x+4,z)||aufPiste(x-4,z)||x>-222&&(aufWeg(x,z)||aufWeg(x+4,z)||aufWeg(x,z+4)||aufWeg(x,z-4)||aufWeg(x-4,z))||x>-56&&x<72&&Math.abs(x-flussX(z))<25||Math.hypot(x-SEE[0],z-SEE[1])<SEE[2]+8||gleis(x,z)||x>PLATTE-6&&Math.abs(z-HOME.z)<26||T.some(q=>Math.hypot(q[0]-x,q[1]-z)<ab))continue;const s=s0+R2()*s1;T.push([x,z]);ROUND.push({x,z,r:.85*s,h:8.6*s,k:'tanne',s});i++}};
@@ -94,10 +97,12 @@ for(const [x,z] of[[-196,70],[-115,20],[-115,-160],[118,100],[118,-60],[196,60],
 for(const [x,z] of[[-650,-186],[-600,40],[-300,190],[-115,140],[flussX(-20),-20],[118,-170],[330,-14],[300,180],[566,163]])put('boss',x,z,undefined,-TAU/4);
 for(const [x,z] of[[-650,-174],[-606,-170],[-186.5,190],[-107.5,147.5],[221,-175],[268,-112],[430,-214],[540,190]])ROUND.push({x,z,r:.16,h:4.4,k:'wegweiser'});
 // Am quer geneigten Hang stünde die Auffahrt an einer Seite über dem Boden, da bliebe man hängen: Unterkante auf den tiefsten Punkt der Einfahrt legen
-for(const r of RAMP){if(!['schnee','scholle','brett'].includes(r.k))continue;const X=r.d==='x',auf=r.b>r.a,e=X?(auf?r.x0:r.x1):(auf?r.z0:r.z1),L=X?[r.z0,(r.z0+r.z1)/2,r.z1]:[r.x0,(r.x0+r.x1)/2,r.x1],y=Math.min(...L.map(q=>X?g(e,q):g(q,e)))-.05;if(auf)r.a=y;else r.b=y}
+for(const r of RAMP){if(!['scholle','brett'].includes(r.k))continue;const X=r.d==='x',auf=r.b>r.a,e=X?(auf?r.x0:r.x1):(auf?r.z0:r.z1),L=X?[r.z0,(r.z0+r.z1)/2,r.z1]:[r.x0,(r.x0+r.x1)/2,r.x1],y=Math.min(...L.map(q=>X?g(e,q):g(q,e)))-.05;if(auf)r.a=y;else r.b=y}
 // Wo eine Platte flach auf dem Boden aufsetzt, könnte man sich darunter verkeilen. Diese spitzen Winkel werden unsichtbar gefüllt
 for(const r of RAMP.filter(r=>r.dick!==undefined&&r.k!=='bande')){const n=16,X=r.d==='x',l0=X?r.x0:r.z0,l1=X?r.x1:r.z1,at=q=>[lerp(l0,l1,q),lerp(r.a,r.b,q)],quer=X?[r.z0,(r.z0+r.z1)/2,r.z1]:[r.x0,(r.x0+r.x1)/2,r.x1],eng=q=>{const [u,y]=at(q);return Math.max(...quer.map(v=>y-r.dick-(X?g(u,v):g(v,u))))<2.1};
   for(let i=0;i<n;){if(!eng((i+.5)/n)){i++;continue}let j=i;while(j<n&&eng((j+.5)/n))j++;const [u0,y0]=at(i/n),[u1,y1]=at(j/n),q=X?[u0,u1,r.z0+.02,r.z1-.02]:[r.x0+.02,r.x1-.02,u0,u1];RAMP.push({...ramp(...q,y0-.3,y1-.3,r.d,'fuell'),y0:low(...q)-3});i=j}}
+// Ab hier zählt der Boden mit Haufen: Löscher, die trotzdem auf einem liegen, kommen obendrauf
+haufen(HAUFEN);for(const c of CAN)if(Math.abs(c.y-g(c.x,c.z))<.01)c.y=ground(c.x,c.z);
 /* ---------- Wege, auf denen der Praktikant und die Tests fahren ---------- */
 const A0=[START.x,START.z],C1=[CPS[0].x,CPS[0].z],C2=[CPS[1].x,CPS[1].z],ZH=[[545,HOME.z],[595,HOME.z],[612,HOME.z]];
 export const E1={piste:[...PISTE.slice(0,-1)],bob:[[-634,-186],[-596,-168],...Array.from({length:18},(_,i)=>lerp(-150,176,i/17)).map(z=>[bobX(z),z])],schanze:[[-640,-184],[-586,-176],[-486,-176],[SX,-162],[SX,TISCHZ],[SX,40],[-400,140]]};

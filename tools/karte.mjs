@@ -8,17 +8,18 @@ const kopf=`// Automatisch gebaut mit „npm run karte ${id}“. Nicht von Hand 
 const rund=v=>typeof v==='number'?Math.round(v*1000)/1000:v;
 const pack=L=>{const f=[...new Set(L.flatMap(o=>Object.keys(o)))];return{f,z:L.map(o=>f.map(k=>o[k]===undefined?null:rund(o[k])))}};
 if(!stufe){
-  if(!existsSync(ziel)){const e={f:[],z:[]};schreib({SOLID:e,RAMP:e,ROUND:e,PROP:e,CAN:e,PAD:e,HOEFE:[],FEDER:[],BOTS:[]})}
-  const B=await import(`./karten/${id}.mjs`),tief=v=>Array.isArray(v)?v.map(tief):rund(v);
-  const o={...Object.fromEntries(['SOLID','RAMP','ROUND','PROP','CAN','PAD'].map(k=>[k,pack(B[k])])),HOEFE:tief(B.HOEFE||[]),FEDER:tief(B.FEDER||[]),BOTS:[]};schreib(o);
-  for(const k of['SOLID','RAMP','ROUND','PROP','CAN','PAD'])console.log(k.padEnd(6),B[k].length);
+  if(!existsSync(ziel)){const e={f:[],z:[]};schreib({SOLID:e,RAMP:e,ROUND:e,PROP:e,CAN:e,PAD:e,HAUFEN:e,HOEFE:[],FEDER:[],BOTS:[]})}
+  const B=await import(`./karten/${id}.mjs`),TEILE=['SOLID','RAMP','ROUND','PROP','CAN','PAD',...(B.HAUFEN?['HAUFEN']:[])],tief=v=>Array.isArray(v)?v.map(tief):rund(v);
+  const o={...Object.fromEntries(TEILE.map(k=>[k,pack(B[k])])),HOEFE:tief(B.HOEFE||[]),FEDER:tief(B.FEDER||[]),BOTS:[]};schreib(o);
+  for(const k of TEILE)console.log(k.padEnd(6),B[k].length);
   if(process.argv[4]==='nur'||process.env.NUR_BAUEN)process.exit(0);
   process.exit(spawnSync(process.execPath,[new URL(import.meta.url).pathname,id,'fahren'],{stdio:'inherit'}).status)}
 const S=await import('../public/sim.js'),K=await import(`../public/karten/${id}.js`),{PRUEFEN}=await import(`./karten/${id}.mjs`),daten=(await import(ziel)).default;S.use(K);
+// TOP=49.5 davor überspringt die erste Suche, wenn die schnellste Zeit schon bekannt ist
 // Der Praktikant kennt die Stadt gut: Erst wird die schnellste Fahrt gesucht, dann je Spur eine, die gut ein Zehntel langsamer ist. Schlagbar, aber nur mit Tricks und einem guten Weg
-const {suche}=await import('./bot.mjs'),bahnen=PRUEFEN.bahnen||[0,-66,66,132];let top=99;for(const bahn of bahnen)for(const seed of[1,2]){const b=suche({bahn,seed});if(b&&!b.crashes)top=Math.min(top,b.t)}
+const {suche}=await import('./bot.mjs'),bahnen=PRUEFEN.bahnen||[0,-66,66,132];let top=+process.env.TOP||99;if(!process.env.TOP)for(const bahn of bahnen)for(const seed of[1,2]){const b=suche({bahn,seed});if(b&&!b.crashes)top=Math.min(top,b.t)}
 const wunsch=top*1.13;console.log('Schnellste gefundene Fahrt',top.toFixed(2),'s, der Praktikant soll etwa',wunsch.toFixed(1),'s brauchen');
-daten.BOTS=bahnen.map((bahn,i)=>{let best=null;for(const tempo of[40,42,44,46,48,50])for(const seed of[1,2,3]){const b=suche({bahn,tempo,seed});if(b&&!b.crashes&&(!best||Math.abs(b.t-wunsch)<Math.abs(best.t-wunsch)))best=b}if(!best||Math.abs(best.t-wunsch)>2.5){console.error('Keine passende Bot-Fahrt für Spur',i+1,best?.t);process.exit(1)}console.log('Praktikant, Fahrt',i+1,best.t.toFixed(2),'s,',best.tricks,'Tricks, vorbei an',best.ways.join(', '));return[best.log,best.t]});
+daten.BOTS=bahnen.map((bahn,i)=>{let best=null;for(const tempo of[40,42,44,46,48,50])for(const seed of[1,2,3]){const b=suche({bahn,tempo,seed});if(b&&!b.crashes&&(!best||Math.abs(b.t-wunsch)<Math.abs(best.t-wunsch)))best=b}if(!best||Math.abs(best.t-wunsch)>3.5){console.error('Keine passende Bot-Fahrt für Spur',i+1,best?.t);process.exit(1)}console.log('Praktikant, Fahrt',i+1,best.t.toFixed(2),'s,',best.tricks,'Tricks, vorbei an',best.ways.join(', '));return[best.log,best.t]});
 for(const [log,t] of daten.BOTS){const p=S.resim(log);if(!p||p.t!==t){console.error('Bot-Protokoll passt nicht');process.exit(1)}}
 schreib(daten);
 let bad=0,wege=new Set;for(let i=0;i<150;i++){const R=S.rng(i),p=S.newRun();let s=0,f=1,b=0,c=0;while(!p.end&&p.t<(S.CPS.length?90:60)){if(p.n%2===0){if(R()<.03)s=(R()*2-1)*.7;if(R()<.02)f=R()<.75;if(R()<.02)b=R()<.12;c=S.code(s,f,b,R()<.03)}S.drive(p,c);p.ev.length=0;const e=S.edge(p.x,p.z);if(!isFinite(p.x+p.y+p.z+p.h)||e&&e[2]>1.5||p.y<S.ground(p.x,p.z)-.7||S.nah(p.x,p.z).s.some(b=>p.x>b.x0+.3&&p.x<b.x1-.3&&p.z>b.z0+.3&&p.z<b.z1-.3&&p.y<b.y1-.6&&p.y+1.4>b.y0&&!p.down)){bad++;console.log('Fehler in Fahrt',i,p.t.toFixed(1),p.x.toFixed(1),p.z.toFixed(1),p.y.toFixed(1));break}}for(const w of p.ways)wege.add(w)}

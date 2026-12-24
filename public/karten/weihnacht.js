@@ -25,11 +25,23 @@ const bobD=(x,z)=>{const c=bobX(z),m=(bobX(z+1)-bobX(z-1))/2;return(x-c)/Math.sq
 export const flussX=z=>6+20*sin(z*.0135),FB=12;export const flussY=z=>natur(flussX(z),z)-9.5;
 /* ---------- See am Markt ---------- */
 export const SEE=[322,128,46],SEEY=natur(SEE[0],SEE[1])-1.2;
-export function ground(x,z){let y=natur(x,z);
+// Boden ohne Schneehaufen. Danach richtet sich alles, was fest steht
+export function kahl(x,z){let y=natur(x,z);
   if(x<-205&&z>BOB[0]-26&&z<BOB[1]+26){const m=st(BOB[0]-22,BOB[0]+6,z)*(1-st(BOB[1]-4,BOB[1]+24,z));if(m>0){const d=Math.abs(bobD(x,z));if(d<21){const c=natur(bobX(z),z)-2,h=d<BB+1.6?c+4.6*(d/(BB+1.6))*(d/(BB+1.6)):lerp(c+4.6,y,st(BB+1.6,21,d));y=lerp(y,h,m)}}}
+  // Unter dem Schanzentisch wird der Wall der Bobbahn abgetragen, sonst ragt er durch die Schanze
+  if(z>-112&&z<-64&&Math.abs(x-SX)<15){const t=SP-16.8;if(y>t)y=lerp(y,t,(1-st(10,15,Math.abs(x-SX)))*st(-112,-100,z)*(1-st(-76,-64,z)))}
   if(x>-60&&x<78){const d=Math.abs(x-flussX(z));if(d<29)y=lerp(flussY(z),y,st(FB-1,29,d))}
   if(x>SEE[0]-72&&x<SEE[0]+72&&z>SEE[1]-72&&z<SEE[1]+72){const d=Math.sqrt((x-SEE[0])*(x-SEE[0])+(z-SEE[1])*(z-SEE[1]));if(d<70)y=lerp(SEEY,y,st(SEE[2]-2,70,d))}
   return y}
+/* ---------- Schneehaufen: gehören zum Boden, deshalb kommt man von jeder Seite hinauf und wieder herunter ---------- */
+// Je Haufen: Grat von a nach b, Fuß r Meter davon entfernt, y = Höhe des Grats. Oben eine kleine Kuppe, dazwischen gleichmäßig schräg, unten sanft auslaufend
+export let HAUFEN=[];let feld=new Map;const HF=16;
+export function haufen(L){HAUFEN=L;feld=new Map;for(const h of L){const r=h.r*1.15;for(let i=Math.floor((Math.min(h.ax,h.bx)-r)/HF);i<=Math.floor((Math.max(h.ax,h.bx)+r)/HF);i++)for(let j=Math.floor((Math.min(h.az,h.bz)-r)/HF);j<=Math.floor((Math.max(h.az,h.bz)+r)/HF);j++){const k=i*4096+j;if(!feld.has(k))feld.set(k,[]);feld.get(k).push(h)}}}
+const KUPPE=1.4,RUND=.26;
+export function auf(h,x,z,y){const ex=h.bx-h.ax,ez=h.bz-h.az,l=ex*ex+ez*ez,t=l>0?clamp(((x-h.ax)*ex+(z-h.az)*ez)/l,0,1):0,dx=x-h.ax-ex*t,dz=z-h.az-ez*t;
+  const d=Math.sqrt(dx*dx+dz*dz)*(1+.06*sin(x*.23+h.az)+.05*sin(z*.27+h.ax)),u=1-(d-KUPPE)/(h.r-KUPPE);if(u<=0)return y;const f=u>=1?1:u<RUND?u*u/(2*RUND)/(1-RUND):u>1-RUND?1-(1-u)*(1-u)/(2*RUND)/(1-RUND):(u-RUND/2)/(1-RUND);return h.y>y?y+(h.y-y)*f:y}
+export function ground(x,z){const y=kahl(x,z),L=feld.get(Math.floor(x/HF)*4096+Math.floor(z/HF));if(!L)return y;let m=y;for(const h of L){const v=auf(h,x,z,y);if(v>m)m=v}return m}
+haufen(entpacken(daten.HAUFEN||{f:[],z:[]}));
 /* ---------- Start, Checkpoints, Ziel ---------- */
 export const START={x:-712,z:-190,y:TOP+13,h:PI/2},HOME={x:620,z:170,gate:595,w:8.6};
 // Zwei Fotos für Omas Weihnachtskarte. kurz = Liste oben im Bild, spruch = was man dort hört ({0} = Tempo), zeichen = Marke am Himmel, foto = Platz der Kamera [x, Höhe über dem Boden, z], art = wie das Bild aussieht
@@ -50,7 +62,7 @@ export const AUSLAUF=[[-478,-70],[-478,44],[-440,110],[-380,168],[-330,190]],ZUB
 export const PISTE=[[-640,-190],[-622,-140],[-616,-70],[-602,20],[-556,102],[-470,160],[-360,196],[-215,205]],WEG=[[[-215,205],[-196,205],[-196,-240]],[[-115,250],[-115,-250]],[[118,250],[118,-250]],[[196,250],[196,-205],[215,-205]],...[156,60,-34,-124,-214].flatMap(z=>[[[-196,z],[-30,z]],[[45,z],[196,z]]]),[[215,-205],[262,-120],[262,30],[250,90]],[[262,170],[330,205],[440,190],[548,170]],[[356,160],[440,190]],[[215,-205],[330,-212],[432,-208],[440,-180]],[[440,62],[462,120],[500,160],[548,170]]];
 const naehe=(L,x,z,b)=>{for(let i=0;i<L.length-1;i++){const ax=L[i][0],az=L[i][1],dx=L[i+1][0]-ax,dz=L[i+1][1]-az,t=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1),qx=x-ax-dx*t,qz=z-az-dz*t;if(qx*qx+qz*qz<b*b)return true}return false};
 export const aufBob=(x,z)=>x<-205&&z>BOB[0]&&z<BOB[1]&&Math.abs(bobD(x,z))<BB,aufWeg=(x,z)=>WEG.some(L=>naehe(L,x,z,6)),aufPiste=(x,z)=>naehe(PISTE,x,z,14),aufSpur=(x,z)=>naehe(AUSLAUF,x,z,12)||naehe(ZUBRINGER,x,z,9)||naehe(EINFAHRT,x,z,9);
-export function soil(x,z){if(x<X0)return'schnee';if(x>PLATTE)return Math.abs(z-HOME.z)<9?'gasse':'schnee';
+export function soil(x,z){if(x<X0||ground(x,z)>kahl(x,z)+.4)return'schnee';if(x>PLATTE)return Math.abs(z-HOME.z)<9?'gasse':'schnee';
   if(x<-205){if(aufBob(x,z))return'bob';return aufPiste(x,z)||aufSpur(x,z)?'piste':x<-228?'tief':'schnee'}
   if(x>-60&&x<78&&Math.abs(x-flussX(z))<FB)return'eis';if((x-SEE[0])*(x-SEE[0])+(z-SEE[1])*(z-SEE[1])<SEE[2]*SEE[2])return'eis';
   if(x>MARKT[0]&&x<MARKT[1]&&z>MARKT[2]&&z<MARKT[3])return'gasse';for(const c of CPS)if((x-c.x)*(x-c.x)+(z-c.z)*(z-c.z)<484)return'gasse';
