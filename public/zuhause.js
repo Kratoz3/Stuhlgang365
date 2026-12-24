@@ -64,6 +64,9 @@ export function zuhause(K,ort,garten={}){
   const DW=1.42,DH=3.12,D='#8f3b2a',door=grp([['box',[0,DH/2,0],[2*DW,DH,.1],D],...[-1,1].flatMap(d=>[.8,2.2].map(y=>['box',[d*.68,y,-.07],[1,1.1,.04],'#a84a36'])),['ball',[-.12,1.45,-.1],[.14,.14,.14],'#f3c23c'],['box',[0,2.0,-.1],[.34,.05,.04],'#f3c23c']]);
   const sh=new T.Shape;sh.moveTo(-DW,0);sh.lineTo(DW,0);sh.lineTo(DW,DH);sh.lineTo(-DW,DH);const hole=new T.Path,hp=[[-.5,.12],[-.56,.75],[-.42,.98],[-.95,1.75],[-1.1,2.35],[-.84,2.42],[-.66,1.88],[-.3,1.72],[-.22,1.92],[-.3,2.2],[-.2,2.48],[0,2.56],[.2,2.48],[.3,2.2],[.22,1.92],[.3,1.72],[.66,1.88],[.84,2.42],[1.1,2.35],[.95,1.75],[.42,.98],[.56,.75],[.5,.12]];hp.forEach(([x,y],i)=>i?hole.lineTo(x,y):hole.moveTo(x,y));hole.closePath();sh.holes.push(hole);
   const broken=new T.Mesh(new T.ExtrudeGeometry(sh,{depth:.1,bevelEnabled:false}),new T.MeshLambertMaterial({color:D,side:T.DoubleSide}));dyn.add(broken);put(door,HS+.1,0,.02);put(broken,HS+.05,0,.02);broken.visible=false;
+  /* ----- Fotos über der Couch: nur auf Karten mit Foto-Checkpoints ----- */
+  const rahmen=[[-2.85,2.42,1.62],[.74,2.62,1.46]].map(([x,y,w])=>{const g=new T.Group;part(g,[['box',[0,0,-.03],[w+.16,w*5/6+.16,.05],'#5b3a26']]);const m=new T.Mesh(new T.PlaneGeometry(w,w*5/6),new T.MeshBasicMaterial({color:'#fff'}));g.add(m);P(HS+11.44,x,y0+y,g.position);g.rotation.y=at()+Math.PI;g.rotation.z=x<0?.03:-.04;g.visible=false;scene.add(g);return{g,m}});
+  function fotos(L){rahmen.forEach(({g,m},i)=>{const c=L[i];g.visible=!!c;m.material.map?.dispose();m.material.map=null;if(c){m.material.map=new T.CanvasTexture(c);m.material.map.colorSpace=T.SRGBColorSpace}m.material.needsUpdate=true})}
   /* ----- Fernsehbild ----- */
   function screen(big,small,col){c2.fillStyle=col||'#2a5a8a';c2.fillRect(0,0,512,288);c2.textAlign='center';c2.fillStyle='#fff6e6';let f=92;do{c2.font=`800 ${f}px "Barlow Condensed","Arial Narrow",sans-serif`;f-=4}while(c2.measureText(big).width>470);c2.fillText(big,256,150);c2.fillStyle='#ffc93c';f=50;do{c2.font=`700 ${f}px Barlow,sans-serif`;f-=3}while(c2.measureText(small).width>470);c2.fillText(small,256,226);tex.needsUpdate=true}
   function idle(){c2.fillStyle='#14202c';c2.fillRect(0,0,512,288);tex.needsUpdate=true}idle();
@@ -183,4 +186,4 @@ export function zuhause(K,ort,garten={}){
   const reset=()=>{door.visible=true;broken.visible=false;idle();step0()};
   const still={door:9e9,land:9e9,mund:new V};function step0(){moebel(-9);flasche(still,-9,null)};
   step0();scene.add(teile.s.mesh(K.solid),teile.g.mesh(K.glow));
-  return{HS,SO,FINISH,P,begin,step,cam,slow,events,fx,reset,screen,hand,end(f){f.r.doll.off();f.r.chair.visible=true;f.r.chair.position.set(0,0,0);f.r.chair.rotation.set(0,0,0);f.r.piv.rotation.set(0,0,0)}}}
+  return{HS,SO,FINISH,P,begin,step,cam,slow,events,fx,reset,screen,fotos,hand,end(f){f.r.doll.off();f.r.chair.visible=true;f.r.chair.position.set(0,0,0);f.r.chair.rotation.set(0,0,0);f.r.piv.rotation.set(0,0,0)}}}

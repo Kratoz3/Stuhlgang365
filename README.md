@@ -71,7 +71,7 @@ Jeder Lauf kommt als Protokoll der Lenkbewegungen an und wird nachgefahren. Es z
 
 ## Checkpoints
 
-Eine Karte kann `CPS` angeben: Punkte, die man der Reihe nach durchfahren muss, bevor zu Hause die Tür aufgeht. Je Punkt: `x, z, r` (Umkreis, Höhe egal), `kurz` (Liste oben im Bild), `name` und `spruch` (Einblendung), `zeichen` (Marke am Himmel, gemalt in `game.js`), `farbe`, `von` (von hier fliegt die Beute zum Fahrer). Was man dort bekommt, steht als `beute` im Bildteil. `TUER` sind die Sprüche, wenn etwas fehlt. Ohne `CPS` bleibt alles wie bisher.
+Eine Karte kann `CPS` angeben: Punkte, die man der Reihe nach durchfahren muss, bevor zu Hause die Tür aufgeht. An jedem wird der Fahrer fotografiert, am Fahrer selbst hängt nichts. Je Punkt: `x, z, r` (Umkreis, Höhe egal), `kurz` (Liste oben im Bild und Bildunterschrift), `name` und `spruch` (Einblendung, `{0}` = Tempo), `zeichen` (Marke am Himmel, gemalt in `game.js`), `farbe`, `foto` (Platz der Kamera: x, Höhe über dem Boden, z) und `art` (`oma` = bunt mit Daumen im Bild, `blitzer` = schwarz-weiß mit Messzeile). `TUER` sind die Sprüche, wenn etwas fehlt. Die Fotos hängen im Finale über der Couch und landen im Bild zum Teilen. Ohne `CPS` bleibt alles wie bisher.
 
 Bei solchen Karten ist jede Bahn in `PRUEFEN.bahnen` eine Liste von Wegpunkten vom Start bis nach Hause. `ABSPRUNG` legt fest, wie gut man aus einem Belag hochkommt (Tiefschnee halb so gut).
 

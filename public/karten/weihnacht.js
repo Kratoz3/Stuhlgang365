@@ -1,10 +1,10 @@
 // Karte „Weihnachtsdorf“: Gelände, Fahrgefühl, Beläge, Orte und Verkehr. Häuser, Buden, Bäume und Kleinkram stehen fertig gebaut in weihnacht-daten.js
 // (Bauplan: tools/karten/weihnacht.mjs, danach „npm run karte weihnacht“). Das Bild dazu macht weihnacht-bild.js.
-// Hier geht es nicht geradeaus nach unten, sondern in einem großen S: oben links am Berg los, quer durchs Skigebiet zu Omas Drive-in (Checkpoint 1),
-// durchs Dorf und über den zugefrorenen Fluss zum Christbaumverkauf an der alten Mühle (Checkpoint 2), am Weihnachtsmarkt vorbei nach Hause unten rechts. Das Gelände kippt auf jedem Stück in die passende Richtung.
+// Hier geht es nicht geradeaus nach unten, sondern in einem großen S: oben links am Berg los, quer durchs Skigebiet zu Omas Fotoecke (Checkpoint 1),
+// durchs Dorf und über den zugefrorenen Fluss zum Blitzer an der alten Mühle (Checkpoint 2), am Weihnachtsmarkt vorbei nach Hause unten rechts. Das Gelände kippt auf jedem Stück in die passende Richtung.
 import {PI,clamp,lerp,ease,sin,cos,frame,loop,mover,entpacken} from '../sim.js';
 import daten from './weihnacht-daten.js';
-export const id='weihnacht',titel='Weihnachtsdorf',claim='Erst die Gans von Oma, dann der Baum, dann nach Hause. Ohne lässt dich keiner rein!',size=[1440,740],mitte=[-58,0],los='Erst zu Oma!';
+export const id='weihnacht',titel='Weihnachtsdorf',claim='Oma braucht zwei Fotos für die Weihnachtskarte. Vorher lässt dich keiner rein!',size=[1440,740],mitte=[-58,0],los='Erst zu Oma!';
 export const PHYS={thrust:20,jet:13,push:11,cruise:12,vmax:60,pad:54,kick:44,slope:.62,side:.25,turn:[1.45,3,12.5],hard:16.5,down:1.5,use:19,regen:29,bend:18,climb:.35,wind:.0032,druck:34,tief:-40,sprung:11.6,kante:1.35,decke:1};
 export const DRAG={schnee:.0135,tief:.05,piste:.0092,bob:.0076,eis:.0078,gasse:.0092,holz:.0088,dach:.0094},GRIP={eis:.34,bob:.7,piste:.86,tief:.9},ABSPRUNG={tief:.5}; // aus Tiefschnee kommt man nur halb so gut hoch
 const st=(a,b,v)=>ease(clamp((v-a)/(b-a),0,1));
@@ -32,10 +32,10 @@ export function ground(x,z){let y=natur(x,z);
   return y}
 /* ---------- Start, Checkpoints, Ziel ---------- */
 export const START={x:-712,z:-190,y:TOP+13,h:PI/2},HOME={x:620,z:170,gate:595,w:8.6};
-// Zwei Besorgungen auf dem Heimweg. kurz = Liste oben im Bild, spruch = was man dort hört, zeichen = Marke am Himmel, von = von hier fliegt es zum Fahrer
-export const CPS=[{x:-215,z:205,r:15,kurz:'Oma',name:'Omas Drive-in',spruch:'„Iss was, Junge! Du bist ja ganz dünn!“',zeichen:'gans',farbe:'#ffb347',von:[-215,natur(-215,205)+3,212]},
-  {x:215,z:-205,r:15,kurz:'Baum',name:'Der letzte Baum',spruch:'„Ey! Der kostet 40 Euro!“',zeichen:'baum',farbe:'#57e389',von:[224,natur(215,-205)+2,-216]}];
-export const TUER=['„Ohne Gans und Baum kommst du hier nicht rein!“','„Und wo ist der Baum?“'];                          // Wer zu früh nach Hause kommt
+// Zwei Fotos für Omas Weihnachtskarte. kurz = Liste oben im Bild, spruch = was man dort hört ({0} = Tempo), zeichen = Marke am Himmel, foto = Platz der Kamera [x, Höhe über dem Boden, z], art = wie das Bild aussieht
+export const CPS=[{x:-215,z:205,r:15,kurz:'Oma',name:'Foto bei Oma',spruch:'„Lach mal, Junge!“',zeichen:'kamera',farbe:'#ffb347',foto:[-214.4,2.5,211],art:'oma'},
+  {x:215,z:-205,r:15,kurz:'Blitzer',name:'Geblitzt!',spruch:'{0} km/h. Erlaubt sind 30.',zeichen:'tempo',farbe:'#ff5a4a',foto:[221.2,2.3,-212.4],art:'blitzer'}];
+export const TUER=['„Erst die Fotos! Die Weihnachtskarte ist noch leer.“','„Ein Foto fehlt noch!“'];                          // Wer zu früh nach Hause kommt
 export const edge=frame(-765,650,-341,341,30);
 /* ---------- Bauwerke, die Plan, Bild und Bauplan gemeinsam brauchen ---------- */
 export const SX=-478,ZU=[-586,-492],SP=natur(-586,-176)-2,TISCHZ=-78;     // Skischanze: Mitte, Zufahrt, Höhe der Plattform, Schanzentisch
@@ -55,7 +55,7 @@ export function soil(x,z){if(x<X0)return'schnee';if(x>PLATTE)return Math.abs(z-H
   if(x>-60&&x<78&&Math.abs(x-flussX(z))<FB)return'eis';if((x-SEE[0])*(x-SEE[0])+(z-SEE[1])*(z-SEE[1])<SEE[2]*SEE[2])return'eis';
   if(x>MARKT[0]&&x<MARKT[1]&&z>MARKT[2]&&z<MARKT[3])return'gasse';for(const c of CPS)if((x-c.x)*(x-c.x)+(z-c.z)*(z-c.z)<484)return'gasse';
   if(x>-222&&aufWeg(x,z))return'gasse';if(x>204)return x>468&&x<545&&z>-62&&z<130?'schnee':'tief';return Math.abs(z)>244?'tief':'schnee'}
-export const PLACE={schanze:'Von der Skischanze',bob:'Durch die Bobbahn',piste:'Skipiste',wald:'Verschneiter Wald',dach:'Über verschneite Dächer',oma:'Omas Drive-in',fluss:'Zugefrorener Fluss',bruecke:'Holzbrücke',unten:'Unter der Brücke durch',baum:'Christbaumverkauf',viadukt:'Nikolaus-Viadukt',markt:'Weihnachtsmarkt',bude:'Über die Buden',see:'Eislaufsee',leb:'Lebkuchenhäuser',weit:'Abgehoben'};
+export const PLACE={schanze:'Von der Skischanze',bob:'Durch die Bobbahn',piste:'Skipiste',wald:'Verschneiter Wald',dach:'Über verschneite Dächer',oma:'Omas Fotoecke',fluss:'Zugefrorener Fluss',bruecke:'Holzbrücke',unten:'Unter der Brücke durch',baum:'Blitzer an der Mühle',viadukt:'Nikolaus-Viadukt',markt:'Weihnachtsmarkt',bude:'Über die Buden',see:'Eislaufsee',leb:'Lebkuchenhäuser',weit:'Abgehoben'};
 export function place(p){const {x,z,y}=p,h=y-ground(x,z);if(p.t<1.5||x<X0||x>PLATTE)return'';
   // Die Schanze zählt nur, wenn man wirklich oben vom Tisch abspringt
   if(p.air)return Math.abs(x-SX)<9&&z>TISCHZ&&z<TISCHZ+16&&y>SP-11&&p.vz>6?'schanze':p.ab>2.2?'weit':'';
