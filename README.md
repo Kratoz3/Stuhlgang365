@@ -77,6 +77,10 @@ Schneehaufen (`HAUFEN`, zurzeit nur im Weihnachtsdorf) gehören zum Boden statt 
 
 Bei solchen Karten ist jede Bahn in `PRUEFEN.bahnen` eine Liste von Wegpunkten vom Start bis nach Hause. `ABSPRUNG` legt fest, wie gut man aus einem Belag hochkommt (Tiefschnee halb so gut).
 
+## Rundflug
+
+`/rundflug?karte=<id>` zeigt jede Karte frei von allen Seiten, ohne Rennen: fliegen, Stelle antippen, Notiz merken, alle Notizen als Text kopieren (mit Koordinaten). Die Notizen liegen nur im Browser. Die Seite ist nirgends verlinkt und für Suchmaschinen gesperrt, aber für jeden mit der Adresse offen. Neue Karten erscheinen von selbst. Namen für neue Bauteile in `NAME` in `rundflug.js` ergänzen.
+
 Feste Karten an besonderen Tagen stehen in `SONDER` in `public/karten.js`.
 
 ## Tagesreel für Karten mit Checkpoints

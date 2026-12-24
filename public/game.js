@@ -2,6 +2,7 @@
 import * as S from './sim.js';
 import {clamp,lerp,ease,enc,dec,resim,ZU_LANG} from './sim.js';
 import {KARTEN,TESTPHASE,FASSUNG,fassung,mapOf,nameOf,wahl,zaehlt,botNr} from './karten.js';
+import {grund} from './grund.js';
 import {bauen} from './bau.js';
 import {fahrer} from './fahrer.js';
 import {crash as ragdoll} from './puppe.js';
@@ -72,31 +73,13 @@ const rend=new T.WebGLRenderer({canvas:$('view'),antialias:true,powerPreference:
 rend.outputColorSpace=T.SRGBColorSpace;
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(70,1,.25,1100);scene.fog=new T.Fog('#cfe8ea',150,640);
 const hemi=new T.HemisphereLight('#fff6e8','#b98f86',2.1),sun=new T.DirectionalLight('#ffe2b8',1.7);sun.position.set(-.5,1,-.65);scene.add(hemi,sun);
-const solid=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),glow=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
-const base={box:new T.BoxGeometry(1,1,1),cyl:new T.CylinderGeometry(.5,.5,1,10),cone:new T.ConeGeometry(.5,1,7),ball:new T.IcosahedronGeometry(.5,1),taper:new T.CylinderGeometry(.35,.5,1,8)};
-for(const k in base)if(base[k].index)base[k]=base[k].toNonIndexed();
-const col={};const rgb=c=>col[c]||(col[c]=new T.Color(c));
-const va=new T.Vector3(),vb=new T.Vector3(),vc=new T.Vector3(),vn=new T.Vector3();
-class Acc{constructor(){this.p=[];this.n=[];this.c=[]}
-  tri(a,b,c,k1,k2=k1,k3=k1){vn.copy(b).sub(a).cross(vb.copy(c).sub(a)).normalize();
-    this.p.push(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z);for(let i=0;i<3;i++)this.n.push(vn.x,vn.y,vn.z);for(const k of[k1,k2,k3])this.c.push(k.r,k.g,k.b)}
-  geo(g,m,c){const q=g.attributes.position,k=rgb(c),v=[new T.Vector3,new T.Vector3,new T.Vector3];
-    for(let i=0;i<q.count;i+=3){for(let j=0;j<3;j++)v[j].fromBufferAttribute(q,i+j).applyMatrix4(m);this.tri(v[0],v[1],v[2],k)}}
-  mesh(mat){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(this.p,3));g.setAttribute('normal',new T.Float32BufferAttribute(this.n,3));g.setAttribute('color',new T.Float32BufferAttribute(this.c,3));return new T.Mesh(g,mat)}}
-const quad=(A,a,b,c,d,lo,hi=lo)=>{A.tri(a,b,c,rgb(lo),rgb(lo),rgb(hi));A.tri(a,c,d,rgb(lo),rgb(hi),rgb(hi))};
-const mk=()=>new T.Matrix4(),eu=new T.Euler(),qq=new T.Quaternion();
-const mat4=(p,s,r=[0,0,0])=>mk().compose(new T.Vector3(...p),qq.setFromEuler(eu.set(...r)),new T.Vector3(...s)).clone();
-function text(str,w,h,bg,fg,size=.62){if(bg)str=t(str);const c=document.createElement('canvas');c.height=128;c.width=Math.round(128*w/h);const g=c.getContext('2d');
-  if(bg){g.fillStyle=bg;g.fillRect(0,0,c.width,c.height)}g.fillStyle=fg;g.textAlign='center';g.textBaseline='middle';let f=128*size;do{g.font=`800 ${f}px "Barlow Condensed","Arial Narrow",sans-serif`;f-=3}while(g.measureText(str).width>c.width*.92&&f>10);g.fillText(str,c.width/2,68);
-  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;return new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,transparent:!bg}))}
-// Teile zu einem Netz zusammenfassen
-function part(G,list,mat=solid){const A=new Acc;for(const [g,p,s,c,r] of list)A.geo(base[g],mat4(p,s,r),c);const m=A.mesh(mat);G.add(m);return m}
+const K=grund(scene),{base,solid,glow,rgb,Acc,quad,mat4,text,part}=K;
 class Pool{constructor(geo,mat,n){this.m=new T.InstancedMesh(geo,mat,n);this.m.frustumCulled=false;this.a=Array.from({length:n},()=>({l:0}));this.i=0;this.o=new T.Object3D;for(let i=0;i<n;i++)this.m.setColorAt(i,rgb('#fff'));scene.add(this.m)}
   add(p,v,l,s0,s1,g,c='#ffffff'){const i=this.i=(this.i+1)%this.a.length,q=this.a[i];Object.assign(q,{p:p.clone(),v:v.clone(),l,L:l,s0,s1,g,r:Math.random()*6,w:(Math.random()-.5)*14});if(c){this.m.setColorAt(i,rgb(c));this.m.instanceColor.needsUpdate=true}}
   tick(dt,fy){this.a.forEach((q,i)=>{if(q.l>0){q.l-=dt;q.v.y-=q.g*dt;q.p.addScaledVector(q.v,dt);if(q.p.y<fy+.06){q.p.y=fy+.06;q.v.multiplyScalar(.7)}q.r+=q.w*dt;const t=1-Math.max(0,q.l)/q.L;this.o.position.copy(q.p);this.o.rotation.set(q.r,q.r*.7,0);this.o.scale.setScalar(Math.max(.001,lerp(q.s0,q.s1,t)*(t>.7?(1-t)/.3:1)))}else this.o.scale.setScalar(.0001);this.o.updateMatrix();this.m.setMatrixAt(i,this.o.matrix)});this.m.instanceMatrix.needsUpdate=true}}
 const foam=new Pool(new T.IcosahedronGeometry(.5,0),new T.MeshLambertMaterial({color:'#fff',emissive:'#4d4a54',flatShading:true}),220);
 const bits=new Pool(new T.BoxGeometry(1,.06,.7),new T.MeshLambertMaterial({color:'#fff',emissive:'#444',side:T.DoubleSide}),160);
-const K={T,scene,part,base,mat4,solid,glow,rgb,Acc,quad,text},welt=bauen(K,kulisse,{hemi,sun}),{LOOK,sky,tiles,props,cans,home,bild,gy}=welt;
+const welt=bauen(K,kulisse,{hemi,sun}),{LOOK,sky,tiles,props,cans,home,bild,gy}=welt;
 const {makeRacer,makeGhost}=fahrer({scene,part,text,glow});
 let worn=look,me=makeRacer(look);scene.add(me.g);
 const shade='#2b2030',blob=new T.Mesh(new T.CircleGeometry(.62,18),new T.MeshBasicMaterial({color:shade,transparent:true,opacity:.36,depthWrite:false}));blob.rotation.x=-Math.PI/2;scene.add(blob);const HOCH=new V(0,0,1);
