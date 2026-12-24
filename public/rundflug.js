@@ -6,7 +6,7 @@ import {KARTEN,mapOf,wahl,nameOf} from './karten.js';
 import {grund} from './grund.js';
 import {bauen} from './bau.js';
 const $=i=>document.getElementById(i),lade=$('lade'),coarse=matchMedia('(pointer:coarse)').matches;
-addEventListener('unhandledrejection',()=>{lade.hidden=false;lade.textContent='Laden fehlgeschlagen. Bitte die Seite neu laden.'});
+let fertig=false;for(const e of['error','unhandledrejection'])addEventListener(e,()=>{if(!fertig)lade.textContent='Laden fehlgeschlagen. Bitte die Seite neu laden. Hilft das nicht, kann dieser Browser kein 3D.'});
 const heute=()=>{const d=new Date;return d.getFullYear()*1e4+(d.getMonth()+1)*100+d.getDate()},ID=wahl(new URLSearchParams(location.search).get('karte')||'',heute());
 $('wahl').replaceChildren(...KARTEN.map(k=>{const o=document.createElement('option');o.value=k.id;o.textContent=k.name;o.selected=k.id===ID;return o}));$('wahl').onchange=e=>{location.search='?karte='+e.target.value};
 const [plan,kulisse]=await Promise.all([import(`./karten/${ID}.js`),import(`./karten/${ID}-bild.js`),Promise.race([document.fonts.load('800 40px "Barlow Condensed"').catch(()=>{}),new Promise(r=>setTimeout(r,2500))])]);S.use(plan);
@@ -92,6 +92,6 @@ function zeichne(dt){zeit+=dt;bewegen(dt);richte();welt.fahren(zeit);const h=c.y
   for(const s of orte){const d=s.position.distanceTo(cam.position),k=d*f*(d>500?13:16);s.visible=d>45;s.scale.set(s.userData.b*k,s.userData.h*k,1);s.material.opacity=clamp((d-45)/40,0,.92)}
   for(const g of nadeln.children){const d=Math.max(12,g.position.distanceTo(cam.position)),k=Math.max(.55,d*f*7);g.scale.setScalar(k);g.userData.s.scale.set(3.4,3.4,1)}uebersicht();rend.render(scene,cam)}
 function runde(t){requestAnimationFrame(runde);const dt=Math.min(.05,(t-vorher)/1000);vorher=t;if(!document.hidden)zeichne(dt)}
-male();zeichne(0);lade.hidden=true;tipp(coarse?'Links fliegen, rechts umsehen. Tippe auf eine Stelle, die anders werden soll.':'W A S D fliegen, Q E Höhe, Umschalt schneller, ziehen zum Umsehen. Klick auf eine Stelle, die anders werden soll.',7000);
+male();zeichne(0);fertig=lade.hidden=true;tipp(coarse?'Links fliegen, rechts umsehen. Tippe auf eine Stelle, die anders werden soll.':'W A S D fliegen, Q E Höhe, Umschalt schneller, ziehen zum Umsehen. Klick auf eine Stelle, die anders werden soll.',7000);
 if(location.hostname==='localhost')window.flug={c,S,scene,cam,rend,treffer,zeichne,inp,get L(){return L},get ziel(){return ziel}};
 requestAnimationFrame(t=>{vorher=t;runde(t)});
